@@ -1,0 +1,31 @@
+# infra/ — Proxmox layer
+
+Ansible that turns an empty Proxmox into the Phase 1 guests. Read the root `CLAUDE.md` first (commands, conventions, secrets). Run everything from the repo root with `just`.
+
+```
+just/ansible → infra/*.yaml → Proxmox (SSH + qm/pvesh) and guests (SSH)
+```
+
+## Layout
+
+- `main.yaml` — deploy playbook (tags: `proxmox-init`, `deploy-infra`, `vms`, `vzdump`, `docker`, `post-deploy`)
+- `destroy.yaml`, `update-os.yaml`, `power-management.yaml`, `configure-ssh.yaml` — destroy / OS updates / start-stop / local SSH + `/etc/hosts`
+- `roles/` — one role per concern; `library/ssh_copy_key.py` — custom module that installs the SSH key using the password
+- `group_vars/all.yml` — network gateway, timezone, external DNS
+- Inventory: `../shared/hosts.yaml` (see root `CLAUDE.md`)
+
+## What it builds
+
+- **VM `netuno`** (key `docker`, `192.168.1.51`, id 200): Ubuntu 24.04 cloud-init clone (`create-proxmox-vms`), then role `docker-host`: Docker Engine + Compose, systemd-resolved stub listener disabled (port 53 for AdGuard), IP forwarding (Tailscale subnet router), `/opt/stacks`. The `.51` address is deliberately the LAN's DNS address.
+- **VM `terra`** (key `haos`, `192.168.1.54`, id 201): Home Assistant OS from the official qcow2 (OVMF + q35), `create-proxmox-vms/tasks/4-provision-haos.yml`. No cloud-init: it gets its IP by DHCP — reserve it in the router. Pinned in `roles/create-proxmox-vms/defaults/main.yml` (`haos_version`; check that the `haos_ova-<ver>.qcow2.xz` asset exists before bumping — 18.5 had none).
+- **Weekly vzdump** (`proxmox-backup-jobs`): job `homelab-weekly`, Sundays 03:00, `snapshot` + `zstd`, keeps 3, storage `local` (same Proxmox host — add an external destination later if you need host-loss protection).
+- Guests: `ubuntu_vms` get `configure-guest-os` (user, sudo, SSH key, base packages, cockpit) and `dns-client` (resolv.conf pointing to `netuno`). `haos_hosts` are excluded from guest-OS plays.
+- Local files updated by `configure-local-ssh`: `~/.ssh/config`, `~/.ssh/servers/homelab.conf`, `/etc/hosts`.
+
+## Rules for this layer
+
+- New role → add it to the right play in `main.yaml` with tags and host group, and update `shared/hosts.sample.yaml` if new host vars appear.
+- `just destroy` removes VMs 200/201 and template 900 only; other VMs on the Proxmox host are never touched (IDs come from the inventory).
+- The cloud-init template (ID 900) is deleted at the end of `just deploy-infra`.
+- VM provisioning uses `qm` through shell scripts on purpose (the Proxmox modules failed to apply static cloud-init IPs).
+- `configure-remote-ssh` runs `ssh-keygen -R` with `throttle: 1` — parallel hosts race on `~/.ssh/known_hosts` otherwise.

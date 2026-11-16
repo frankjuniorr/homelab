@@ -1,0 +1,6 @@
+# Usa assim:
+# ansible-galaxy install -r infra/requirements.yml
+
+collections:
+  - name: ansible.posix
+  - name: community.proxmox

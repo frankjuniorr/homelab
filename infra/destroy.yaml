@@ -1,0 +1,13 @@
+---
+##################################################################
+# Proxmox Destruction (VMs)
+##################################################################
+- name: "Proxmox Destroy"
+  hosts: proxmox_nodes
+  gather_facts: no
+  become: yes
+  roles:
+    - role: proxmox-reset
+      tags: ["destroy-infra", "destroy-all"]
+    - role: clean-local-files
+      tags: ["clean-local", "destroy-all"]
