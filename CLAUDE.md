@@ -1,0 +1,109 @@
+# CLAUDE.md
+
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+
+## What this repo is
+
+`homelab` is a **monorepo** (public on GitHub) that provisions and runs a personal homelab on **Proxmox**: Ansible creates the VMs, docker-compose stacks run the services. It replaces the former `homelab-iac` and `homelab-deploys` repos (archived).
+
+**Current scope = Phase 1 (Foundation)** of the expansion plan. Later phases (PostgreSQL/Garage consolidation into compose, user apps, media/cloud, Kubernetes + GitOps, monitoring) are re-introduced gradually, **one phase at a time**. Do not add code for phases that are not being implemented.
+
+```
+infra/    →  stacks/    →  (k8s/ — Phase 5, not present yet)
+Proxmox VMs   docker-compose on netuno
+```
+
+| Directory | Role | Details |
+|---|---|---|
+| `infra/` | Proxmox layer: cloud-init template, VMs `netuno` (Docker host) and `terra` (Home Assistant OS), weekly `vzdump`, Docker install, local SSH/`/etc/hosts` | `infra/CLAUDE.md` |
+| `stacks/` | Workload layer: compose stacks on `netuno` — AdGuard, Tailscale, Duplicati | `stacks/CLAUDE.md` |
+| `shared/` | Single inventory `hosts.yaml` (Ansible-Vault encrypted) + `hosts.sample.yaml` + the `beautiful_output` callback plugin | below |
+| `scripts/` | `check_dependencies.sh`, `doctor.sh`, `pre-commit.sh`, `pr-review.sh`, icon tools | |
+| `images/` | Icons used in Proxmox notes | |
+
+Always work from the repo root with `just`; each layer's playbooks live in its own directory and read the shared inventory (`shared/hosts.yaml`) through its `ansible.cfg`.
+
+## Ignored Directories
+
+`backup-no-git/` and `homelab-local-no-git/` are intentionally excluded from Git and from Claude's context. Do not read or modify them. `TODO.md` is a personal, git-ignored scratch file.
+
+## Common Commands
+
+```bash
+# First-time setup
+just init-hosts        # Copy shared/hosts.sample.yaml → shared/hosts.yaml (once)
+just secrets-keygen    # Create the vault password at ~/.config/homelab-iac/.vault_pass
+just secrets-edit      # Edit the encrypted inventory   (just secrets-edit stacks → stack secrets)
+just init              # Hook + dependency check + Galaxy collections + local SSH config and /etc/hosts
+
+# Deploy
+just deploy            # infra → stacks
+just deploy-infra      # VMs, vzdump job, Docker on netuno (template 900 is deleted at the end)
+just deploy-stacks     # AdGuard → Tailscale → Duplicati   (just deploy-stacks adguard | tailscale | duplicati)
+
+# Operate
+just update | update-guests | update-proxmox
+just start | stop      # power the VMs on/off
+just doctor            # health check (needs `gum`)
+just destroy           # remove VMs + template and clean local SSH files
+
+# Debug
+just plugin off        # disable the aesthetic output plugin to see raw Ansible errors
+```
+
+## Shared inventory (`shared/hosts.yaml`)
+
+- Hosts: `proxmox`, `docker` (VM `netuno`, `192.168.1.51`), `haos` (VM `terra`, `192.168.1.54`). Groups: `proxmox_nodes`, `docker_hosts`, `haos_hosts`, `ubuntu_vms`, `vms_all`.
+- **Single source of truth for IPs/VM sizing.** The stacks read it (e.g. `haos_ip` is derived from `hostvars['haos'].ansible_host`).
+- Always encrypted in Git. `shared/hosts.sample.yaml` mirrors the structure with empty values — keep them in sync.
+
+## Naming Conventions
+
+| Resource | Scheme |
+|---|---|
+| VMs / future LXC | Solar-system planets (Portuguese): `netuno` (Docker VM), `terra` (Home Assistant). Free: `mercurio`, `venus`, `marte`, `jupiter`, `saturno`, `urano` |
+| K8s nodes (future) | masters: major Hindu gods (Indra, Brahma, Varuna); workers: minor gods (Ganesha, Lakshmi, Krishna) |
+
+Inventory keys are role names (`docker`, `haos`); the planet goes in `proxmox_vm_name`. Never name the Docker VM's Linux user `docker` (clashes with the `docker` group).
+
+## Ansible Conventions
+
+- Task names: double quotes, English. Inventory: YAML only. Prefer native modules over `shell`/`command`. Roles must be idempotent. `gather_facts: false` by default.
+- Tags: `proxmox-init`, `deploy-infra`, `vms`, `vzdump`, `docker`, `docker-stacks` (+ stack name), `destroy-infra`, `update-all`, `update-guests`, `update-proxmox`.
+- Never run `ansible-playbook` directly unless debugging; use `just`.
+
+## Secrets Management
+
+**PUBLIC repository — never commit real secrets, tokens, hashes, passwords or credential hints.**
+
+- Encrypted files: `shared/hosts.yaml` (inventory + infra secrets) and `stacks/group_vars/all/vault.yml` (stack secrets). The pre-commit hook (`just install-hooks`) re-encrypts them if needed.
+- Vault password: `~/.config/homelab-iac/.vault_pass` (`chmod 600`); the path keeps its old name on purpose.
+- `just secrets-edit [hosts|stacks]` for interactive edits. For programmatic edits: `just secrets-decrypt` → edit → `just secrets-encrypt` immediately, and never print decrypted values.
+- Auth keys and passphrases also belong in the password manager.
+
+## Renovate
+
+`renovate.json` tracks the image versions in `stacks/group_vars/all/stacks.yml`. When a stack/image is added, add its `customManagers` entry. When the session context contains `RENOVATE_PRS_PENDING`, triage PRs: `just pr-list`, approve routine bumps (docker tags, actions, patch/minor) with `gh pr review <n> --approve --repo frankjuniorr/homelab`, skip anything with breaking changes, `git pull`, report. Use `git-specialist` for `gh` work.
+
+## Agent & Skill Usage
+
+Use the specialist instead of improvising:
+
+| Task | Use |
+|---|---|
+| Ansible roles/playbooks | skill `ansible-expert` |
+| Docker/compose, CI | agent `docker-expert` / `devops-engineer` |
+| Design or change the homelab | agent `homelab-specialist` |
+| Anything broken (Proxmox, DNS, VPN, backups, Docker host) | agent `homelab-troubleshooter` |
+| Any git / GitHub operation (commits, branches, PRs) | agent `git-specialist` |
+| Linux/systemd problems on the control machine | agent `linux-specialist` |
+| Open-ended code search | agent `Explore` |
+
+Run independent agent tasks in parallel.
+
+## Gotchas
+
+- `just doctor` needs `gum`. The beautiful_output plugin (needs `watchdog`) can hide error details — `just plugin off` when debugging.
+- `just init` overwrites `/etc/hosts` with `localhost` + the inventory hosts and regenerates `~/.ssh/servers/homelab.conf`; `just destroy` removes the latter.
+- Deploy order matters: AdGuard (DNS) before the `ha.<domain>` rewrite and Tailscale split-DNS.
+- Any structural change (new role/stack, new `just` command, new vault key) requires updating the README and the relevant `CLAUDE.md`.

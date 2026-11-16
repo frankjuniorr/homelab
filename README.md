@@ -1,0 +1,100 @@
+# Homelab
+
+<p align="left">
+  <a href="http://creativecommons.org/licenses/by-nc-sa/4.0/">
+    <img src="https://img.shields.io/badge/-CC_BY--SA_4.0-000000.svg?style=for-the-badge&logo=creative-commons&logoColor=white"/>
+  </a>
+  <img src="https://img.shields.io/badge/Ansible-black.svg?style=for-the-badge&logo=ansible&logoColor=white" alt="Ansible"/>
+  <img src="https://img.shields.io/badge/Proxmox-E74C3C.svg?style=for-the-badge&logo=proxmox&logoColor=white" alt="Proxmox"/>
+  <img src="https://img.shields.io/badge/Ubuntu-E95420.svg?style=for-the-badge&logo=ubuntu&logoColor=white" alt="Ubuntu"/>
+  <img src="https://img.shields.io/badge/1Password-0094F5.svg?style=for-the-badge&logo=1password&logoColor=white" alt="1Password"/>
+  <img src="https://img.shields.io/badge/Just-blue.svg?style=for-the-badge&logo=just&logoColor=white" alt="Just"/>
+</p>
+
+## Concept & Proposal
+
+**Homelab** is a fully automated, reproducible personal infrastructure on **Proxmox**: Ansible builds the VMs and docker-compose runs the services. The homelab is treated as disposable: destroy it and rebuild it from scratch with two commands.
+
+This monorepo replaces the former `homelab-iac` and `homelab-deploys` repositories (now archived).
+
+### Current scope (Phase 1 — Foundation)
+
+| Guest | What runs | Layer |
+|---|---|---|
+| **`netuno`** (VM, `192.168.1.51`) | Docker host: **AdGuard Home** (DNS), **Tailscale** (subnet router for remote access, works behind CGNAT), **Duplicati** (encrypted off-site backup) | `infra/` creates the VM, `stacks/` deploys the services |
+| **`terra`** (VM, `192.168.1.54`) | **Home Assistant OS** | `infra/` |
+
+Backups: Duplicati for the stack data + a weekly Proxmox `vzdump` of both VMs.
+
+Kubernetes and the remaining phases (PostgreSQL/Garage consolidation, user apps, media/cloud, GitOps, monitoring) are **roadmap only**: they come back to the code one phase at a time (Kubernetes would live in a future `k8s/` directory).
+
+---
+
+## Repository layout
+
+```
+homelab/
+├── infra/      # Ansible: Proxmox template, VMs (netuno, terra), vzdump job, Docker install, local SSH
+├── stacks/     # Ansible + compose: AdGuard, Tailscale, Duplicati on netuno
+├── shared/     # single inventory (Ansible-Vault encrypted) + sample + callback plugin
+├── scripts/    # dependency check, doctor, pre-commit hook, PR review
+├── images/     # icons used in Proxmox notes
+├── Justfile    # single entry point
+└── CLAUDE.md   # guidance for AI assistants (plus one per layer)
+```
+
+---
+
+## Prerequisites
+
+| Tool | Purpose |
+| :--- | :--- |
+| [Just](https://github.com/casey/just) | Command runner for all tasks. |
+| [Ansible](https://www.ansible.com/) | Orchestration (includes Ansible-Vault). |
+| [1Password CLI](https://developer.1password.com/docs/cli/) | Retrieves the SSH keypair. |
+| Python 3 + `paramiko`, `proxmoxer`, `requests`, `watchdog` | Custom SSH module, Proxmox API, output plugin (checked by `just init`). |
+| [gum](https://github.com/charmbracelet/gum) | Optional: `just doctor` and `just pr-review`. |
+
+---
+
+## Getting started
+
+```bash
+just init-hosts        # copy shared/hosts.sample.yaml → shared/hosts.yaml and fill it in
+just secrets-keygen    # create the vault password (~/.config/homelab-iac/.vault_pass)
+just secrets-edit      # fill in / edit the encrypted inventory
+just secrets-edit stacks   # stack secrets (AdGuard hash, Tailscale auth key, Duplicati)
+just init              # hook, dependency check, Galaxy collections, local SSH + /etc/hosts
+just deploy            # infra → stacks
+```
+
+### Commands
+
+| Command | Description |
+| :--- | :--- |
+| `just deploy` | Full deploy: VMs and Docker host, then the compose stacks. |
+| `just deploy-infra` / `just deploy-vms` | Infra layer only (everything / only the VMs). |
+| `just deploy-stacks [adguard\|tailscale\|duplicati]` | Stacks layer only (or a single stack). |
+| `just update` / `update-guests` / `update-proxmox` | OS updates. |
+| `just start` / `just stop` | Power the VMs on / off. |
+| `just destroy` / `just destroy-infra` | Tear everything down / only the VMs. |
+| `just secrets-edit\|view\|encrypt\|decrypt [hosts\|stacks]` | Manage the encrypted files. |
+| `just doctor` | Health check. |
+| `just plugin on\|off` | Toggle the aesthetic output plugin (off for debugging). |
+
+### Manual steps after the first deploy
+1. Router: reserve `192.168.1.54` for `terra`, set DNS to `192.168.1.51`.
+2. Home Assistant onboarding at `http://192.168.1.54:8123`.
+3. Tailscale admin console: approve the subnet route, disable key expiry, add split-DNS for the internal domain.
+4. Duplicati UI (`:8200`): create the Google Drive job and run a restore test.
+
+---
+
+## Security
+
+- This repository is **public**. Secrets live only in `shared/hosts.yaml` and `stacks/group_vars/all/vault.yml`, both encrypted with Ansible-Vault; a pre-commit hook enforces it.
+- The vault password and SSH keys stay outside the repo (`~/.config/homelab-iac/.vault_pass`, 1Password).
+
+## License
+
+See [LICENSE](LICENSE).
