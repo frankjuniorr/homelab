@@ -57,3 +57,11 @@
   register: haos_start
   changed_when: "'started' in haos_start.stdout"
   loop: "{{ groups['haos_hosts'] | default([]) }}"
+
+# Static IP: HAOS has no cloud-init, so the address is set inside the OS through the QEMU guest agent
+# (`ha network update`). This runs on every deploy but only changes something when the IP differs.
+- name: "Configure the static IP of the HAOS VM"
+  ansible.builtin.include_tasks: 4b-haos-static-ip.yml
+  loop: "{{ groups['haos_hosts'] | default([]) }}"
+  loop_control:
+    loop_var: haos_host

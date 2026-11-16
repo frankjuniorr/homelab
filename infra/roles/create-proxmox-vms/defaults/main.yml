@@ -4,3 +4,7 @@ haos_version: "18.4"   # 18.5 has no haos_ova asset yet (404); verify the .qcow2
 haos_image_name: "haos_ova-{{ haos_version }}"
 haos_image_url: "https://github.com/home-assistant/operating-system/releases/download/{{ haos_version }}/{{ haos_image_name }}.qcow2.xz"
 haos_image_dir: "/var/lib/vz/images"
+
+# Static IP for HAOS (the address itself comes from the inventory: haos.ansible_host)
+haos_ip_prefix: 24
+haos_ready_retries: 80   # x 15 s: the Supervisor needs a few minutes on the first boot

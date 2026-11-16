@@ -1,0 +1,46 @@
+---
+# Included once per host of the `haos_hosts` group (loop var: haos_host).
+# `ha` only answers after Home Assistant's Supervisor is up (several minutes on the first boot,
+# it downloads its containers), hence the long retry loop.
+- name: "Wait for the guest agent and the Supervisor API on {{ hostvars[haos_host].proxmox_vm_name }}"
+  ansible.builtin.command: >-
+    qm guest exec {{ hostvars[haos_host].proxmox_vm_id }} --timeout 30 -- ha network info --raw-json
+  register: haos_net_info
+  until: >-
+    haos_net_info.rc == 0 and
+    ((haos_net_info.stdout | from_json)['exitcode'] | default(1)) == 0 and
+    ((haos_net_info.stdout | from_json)['out-data'] | from_json)['result'] == 'ok'
+  retries: "{{ haos_ready_retries }}"
+  delay: 15
+  changed_when: false
+
+- name: "Compute the desired HAOS network settings"
+  ansible.builtin.set_fact:
+    haos_net: "{{ ((haos_net_info.stdout | from_json)['out-data'] | from_json)['data'] }}"
+    haos_target_cidr: "{{ hostvars[haos_host].ansible_host }}/{{ haos_ip_prefix }}"
+    haos_nameservers: "{{ [hostvars[groups['docker_hosts'][0]].ansible_host, external_dns_server] }}"
+
+- name: "Pick the primary network interface"
+  ansible.builtin.set_fact:
+    haos_iface: "{{ (haos_net.interfaces | selectattr('primary') | first).interface }}"
+    haos_iface_cfg: "{{ (haos_net.interfaces | selectattr('primary') | first).ipv4 }}"
+
+- name: "Apply the static IP when it differs from the inventory"
+  ansible.builtin.command: >-
+    qm guest exec {{ hostvars[haos_host].proxmox_vm_id }} --timeout 60 --
+    ha network update {{ haos_iface }}
+    --ipv4-method static
+    --ipv4-address {{ haos_target_cidr }}
+    --ipv4-gateway {{ network_gateway }}
+    {% for ns in haos_nameservers %}--ipv4-nameserver {{ ns }} {% endfor %}
+  when: haos_iface_cfg.method != 'static' or haos_target_cidr not in haos_iface_cfg.address
+  changed_when: true
+
+- name: "Wait for the HAOS VM to answer on its fixed IP"
+  ansible.builtin.wait_for:
+    host: "{{ hostvars[haos_host].ansible_host }}"
+    port: 8123
+    delay: 5
+    timeout: 600
+  delegate_to: localhost
+  become: false
