@@ -83,7 +83,7 @@ just deploy            # infra → stacks
 | `just plugin on\|off` | Toggle the aesthetic output plugin (off for debugging). |
 
 ### Manual steps after the first deploy
-1. Router: reserve `192.168.1.54` for `terra`, set DNS to `192.168.1.51`.
+1. Router: set the DHCP DNS to `192.168.1.51` (keep a secondary). `terra` (`192.168.1.54`) and `netuno` (`192.168.1.51`) get their fixed IPs automatically.
 2. Home Assistant onboarding at `http://192.168.1.54:8123`.
 3. Tailscale admin console: approve the subnet route, disable key expiry, add split-DNS for the internal domain.
 4. Duplicati UI (`:8200`): create the Google Drive job and run a restore test.

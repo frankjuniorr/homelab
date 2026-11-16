@@ -105,5 +105,6 @@ Run independent agent tasks in parallel.
 
 - `just doctor` needs `gum`. The beautiful_output plugin (needs `watchdog`) can hide error details — `just plugin off` when debugging.
 - `just init` overwrites `/etc/hosts` with `localhost` + the inventory hosts and regenerates `~/.ssh/servers/homelab.conf`; `just destroy` removes the latter.
+- Fixed IPs: `netuno` via cloud-init, `terra` via `ha network update` through the guest agent, both from `shared/hosts.yaml`.
 - Deploy order matters: AdGuard (DNS) before the `ha.<domain>` rewrite and Tailscale split-DNS.
 - Any structural change (new role/stack, new `just` command, new vault key) requires updating the README and the relevant `CLAUDE.md`.

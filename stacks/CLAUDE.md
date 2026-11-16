@@ -33,7 +33,7 @@ Deploy AdGuard **before** relying on `ha.<domain>` and the Tailscale split-DNS. 
 
 ## Manual steps (cannot be automated)
 
-1. Router: reserve `192.168.1.54` (HAOS) and set DNS → `192.168.1.51` (netuno), keeping a secondary DNS as contingency.
+1. Router: set the DHCP DNS → `192.168.1.51` (netuno), keeping a secondary DNS as contingency. (`terra` gets its fixed IP `192.168.1.54` from the infra layer; no DHCP reservation needed.)
 2. Tailscale admin console: create the auth key, approve the subnet route, disable key expiry for `homelab-router`, add split-DNS (custom nameserver = AdGuard IP, restricted to the domain), ACLs. Test from mobile data.
 3. Duplicati UI: create the Google Drive job (AES-256; passphrase in the password manager), then run a real restore test.
 
