@@ -1,0 +1,5 @@
+# Usa assim:
+# ansible-galaxy collection install -r stacks/requirements.yml
+
+collections:
+  - name: community.docker

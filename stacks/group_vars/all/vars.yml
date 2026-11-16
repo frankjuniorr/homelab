@@ -1,0 +1,6 @@
+---
+##############################################################
+# Domains
+##############################################################
+# Internal domain — services are exposed under *.{{ homelab_domain }}
+homelab_domain: frank.lab.io
