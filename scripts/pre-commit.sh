@@ -19,6 +19,17 @@ check_encrypted_file() {
   fi
 }
 
+# Função: run_secrets_check
+# Objetivo: Bloqueia o commit se houver segredos/dados pessoais no que está no STAGE (repo PÚBLICO).
+#           Regras em scripts/check-secrets.py; termos pessoais em ~/.config/homelab-iac/secrets-blocklist.
+run_secrets_check() {
+  if [ -x scripts/check-secrets.py ]; then
+    scripts/check-secrets.py || exit 1
+  else
+    echo "⚠️  scripts/check-secrets.py not found or not executable — secrets check SKIPPED."
+  fi
+}
+
 # Função: ensure_plugin_on
 # Objetivo: Garante que o plugin estético do Ansible esteja ativado ao commitar (infra e stacks).
 ensure_plugin_on() {
@@ -49,6 +60,7 @@ ensure_scripts_executable() {
 ensure_scripts_executable
 check_encrypted_file "shared/hosts.yaml"
 check_encrypted_file "stacks/group_vars/all/vault.yml"
+run_secrets_check
 ensure_plugin_on
 add_git_files
 

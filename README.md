@@ -43,7 +43,7 @@ homelab/
 ├── infra/      # Ansible: Proxmox template, VMs (netuno, terra), vzdump job, Docker install, local SSH
 ├── stacks/     # Ansible + compose: AdGuard, Tailscale, Duplicati, Glances, Homepage, Caddy on netuno
 ├── shared/     # single inventory (Ansible-Vault encrypted) + sample + callback plugin
-├── scripts/    # dependency check, doctor, pre-commit hook, PR review
+├── scripts/    # dependency check, doctor, pre-commit hook + secrets guard (check-secrets.py), PR review
 ├── images/     # icons used in Proxmox notes
 ├── Justfile    # single entry point
 └── CLAUDE.md   # guidance for AI assistants (plus one per layer)

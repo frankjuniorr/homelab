@@ -80,6 +80,7 @@ Inventory keys are role names (`docker`, `haos`); the planet goes in `proxmox_vm
 **PUBLIC repository — never commit real secrets, tokens, hashes, passwords or credential hints.**
 
 - Encrypted files: `shared/hosts.yaml` (inventory + infra secrets) and `stacks/group_vars/all/vault.yml` (stack secrets). The pre-commit hook (`just install-hooks`) re-encrypts them if needed.
+- **Secrets guard (pre-commit):** `scripts/check-secrets.py` runs from the hook (`just install-hooks`, also part of `just init`) and BLOCKS a commit when the staged changes contain secrets or personal data: unencrypted vault files, forbidden files (`.env`, keys, `TODO.md`, `*-no-git/`), known token formats (JWT, Tailscale, GitHub, OpenRouter, private keys, bcrypt), literal `password/token/secret: <value>`, any real value stored in the decrypted vault/inventory, and terms from a personal blocklist at `~/.config/homelab-iac/secrets-blocklist` (outside the repo; one regex per line). Matches are masked. False positive: add `secrets-ok` to the line; one-off bypass: `git commit --no-verify` (avoid — the repo is public). Run it by hand with `scripts/check-secrets.py` after `git add`.
 - Vault password: `~/.config/homelab-iac/.vault_pass` (`chmod 600`); the path keeps its old name on purpose.
 - `just secrets-edit [hosts|stacks]` for interactive edits. For programmatic edits: `just secrets-decrypt` → edit → `just secrets-encrypt` immediately, and never print decrypted values.
 - Auth keys and passphrases also belong in the password manager.
