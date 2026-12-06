@@ -1,0 +1,28 @@
+# Managed by Ansible (stacks/roles/docker-stacks/templates/homepage/widgets.yaml.j2) — do not edit on the host.
+# Information widgets shown at the top of the page (no credentials needed).
+- greeting:
+    text_size: xl
+    text: Homelab
+- datetime:
+    text_size: l
+    locale: pt-BR
+    format:
+      dateStyle: long
+      timeStyle: short
+      hour12: false
+- resources:                   # CPU / memory / disk of the Docker host (netuno)
+    cpu: true
+    memory: true
+    disk: /
+    label: netuno
+- openmeteo:
+    label: {{ homepage_weather_label }}
+    latitude: {{ homepage_weather_latitude }}
+    longitude: {{ homepage_weather_longitude }}
+    timezone: {{ docker_timezone }}
+    units: metric
+    cache: 5
+- search:
+    provider: duckduckgo
+    focus: false
+    target: _blank

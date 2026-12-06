@@ -1,31 +1,83 @@
 # Managed by Ansible (stacks/roles/docker-stacks/templates/homepage/services.yaml.j2) — do not edit on the host.
 # Links of services behind a disabled feature flag (<name>_enabled) are omitted.
+# `ping`/`siteMonitor` draw the status dot; `widget` fills the card with live data; `server`+`container` show Docker stats.
 - Homelab:
     - Proxmox:
         href: https://proxmox.{{ homelab_domain }}
         description: Hypervisor
         icon: proxmox
+        ping: {{ proxmox_ip }}
+{% if homepage_proxmox_token_secret | length > 0 %}
+        widget:
+          type: proxmox
+          url: https://{{ proxmox_ip }}:8006
+          node: {{ proxmox_node_name }}
+          username: {{ homepage_proxmox_token_id }}
+          password: {% raw %}"{{HOMEPAGE_VAR_PROXMOX_TOKEN_SECRET}}"{% endraw %}
+
+{% endif %}
     - Home Assistant:
         href: https://ha.{{ homelab_domain }}
         description: Home automation
         icon: home-assistant
+        ping: {{ haos_ip }}
+{% if vault_homepage_ha_token is defined %}
+        widget:
+          type: homeassistant
+          url: http://{{ haos_ip }}:{{ haos_ui_port }}
+          key: {% raw %}"{{HOMEPAGE_VAR_HA_TOKEN}}"{% endraw %}
+
+{% endif %}
 {% if adguard_enabled | bool %}
     - AdGuard Home:
         href: https://adguard.{{ homelab_domain }}
         description: DNS & ad blocking
         icon: adguard-home
+        server: local
+        container: adguardhome
+        siteMonitor: http://{{ netuno_ip }}:{{ adguard_ui_port }}
+        widget:
+          type: adguard
+          url: http://{{ netuno_ip }}:{{ adguard_ui_port }}
+          username: {{ adguard_admin_user }}
+          password: {% raw %}"{{HOMEPAGE_VAR_ADGUARD_PASSWORD}}"{% endraw %}
+
 {% endif %}
 {% if glances_enabled | bool %}
     - Glances:
         href: https://glances.{{ homelab_domain }}
         description: Host & container monitor
         icon: glances
+        server: local
+        container: glances
+        siteMonitor: http://glances:{{ glances_container_port }}
+        widget:
+          type: glances
+          url: http://glances:{{ glances_container_port }}
+          version: 4
+          metric: info
 {% endif %}
 {% if duplicati_enabled | bool %}
     - Duplicati:
         href: https://duplicati.{{ homelab_domain }}
         description: Off-site backup
         icon: duplicati
+        server: local
+        container: duplicati
+{% endif %}
+{% if caddy_enabled | bool %}
+    - Caddy:
+        description: Reverse proxy (TLS)
+        icon: caddy
+        server: local
+        container: caddy
+{% endif %}
+{% if tailscale_enabled | bool %}
+    - Tailscale:
+        description: Subnet router (remote access)
+        icon: tailscale
+        server: local
+        container: tailscale
 {% endif %}
 
 - Rede:
@@ -33,6 +85,7 @@
         href: http://{{ router_ip }}
         description: Home router
         icon: mdi-router-wireless
+        ping: {{ router_ip }}
 
 - Hostinger VPS:
 {% for link in vault_homepage_vps_links %}

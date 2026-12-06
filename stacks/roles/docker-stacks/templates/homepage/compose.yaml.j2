@@ -1,7 +1,12 @@
 # Homepage — start page with shortcuts to the homelab, the router and the Hostinger VPS services.
 # Web UI on 127.0.0.1:{{ homepage_ui_port }}, exposed to the LAN only through Caddy (https://homepage.{{ homelab_domain }}).
-# Config (services/settings) is rendered by Ansible into ./config on every deploy — edit the templates, not the files.
+# Config (services/settings/widgets/docker) is rendered by Ansible into ./config on every deploy — edit the templates, not the files.
 # HOMEPAGE_ALLOWED_HOSTS is mandatory: Homepage rejects requests whose Host header is not listed.
+# The Docker socket is mounted read-only so cards can show container status/CPU/RAM.
+{% if glances_enabled | bool %}
+# Joins Glances' compose network (glances_default) so the Glances widget can reach http://glances:{{ glances_container_port }}
+# without publishing that port on the LAN. The glances stack is deployed before this one.
+{% endif %}
 services:
   homepage:
     image: ghcr.io/gethomepage/homepage:{{ homepage_image_version }}
@@ -9,8 +14,29 @@ services:
     environment:
       HOMEPAGE_ALLOWED_HOSTS: homepage.{{ homelab_domain }}
       TZ: {{ docker_timezone }}
+      # Referenced in the config as {{ '{{' }}HOMEPAGE_VAR_*{{ '}}' }} so secrets never land in the rendered YAML
+      HOMEPAGE_VAR_ADGUARD_PASSWORD: ${ADGUARD_PASSWORD}
+{% if homepage_proxmox_token_secret | length > 0 %}
+      HOMEPAGE_VAR_PROXMOX_TOKEN_SECRET: ${PROXMOX_TOKEN_SECRET}
+{% endif %}
+{% if vault_homepage_ha_token is defined %}
+      HOMEPAGE_VAR_HA_TOKEN: ${HA_TOKEN}
+{% endif %}
     volumes:
       - ./config:/app/config
+      - /var/run/docker.sock:/var/run/docker.sock:ro
     ports:
       - "127.0.0.1:{{ homepage_ui_port }}:3000"
+{% if glances_enabled | bool %}
+    networks:
+      - default
+      - glances
+{% endif %}
     restart: unless-stopped
+{% if glances_enabled | bool %}
+
+networks:
+  glances:
+    name: glances_default
+    external: true
+{% endif %}
