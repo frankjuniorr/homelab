@@ -1,5 +1,6 @@
 # Managed by Ansible (stacks/roles/docker-stacks/templates/homepage/services.yaml.j2) — do not edit on the host.
 # Links of services behind a disabled feature flag (<name>_enabled) are omitted.
+# VPS links come from the vault list (`vault_homepage_vps_links`: name, href, icon + optional description, monitor: false to hide the status dot, widget: {...} for a Homepage service widget, e.g. freshrss).
 # `ping`/`siteMonitor` draw the status dot; `widget` fills the card with live data; `server`+`container` show Docker stats.
 - Homelab:
     - Proxmox:
@@ -85,11 +86,20 @@
         href: http://{{ router_ip }}
         description: Home router
         icon: mdi-router-wireless
-        ping: {{ router_ip }}
+        siteMonitor: http://{{ router_ip }}     # status dot + response time
 
 - Hostinger VPS:
 {% for link in vault_homepage_vps_links %}
     - {{ link.name | to_json }}:
         href: {{ link.href | to_json }}
         icon: {{ link.icon | to_json }}
+{% if link.description is defined %}
+        description: {{ link.description | to_json }}
+{% endif %}
+{% if link.monitor | default(true) %}
+        siteMonitor: {{ link.href | to_json }}
+{% endif %}
+{% if link.widget is defined %}
+        widget: {{ link.widget | to_json }}
+{% endif %}
 {% endfor %}
