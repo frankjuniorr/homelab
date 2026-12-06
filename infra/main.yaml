@@ -30,6 +30,20 @@
         - vzdump
 
 ##############################################
+# Read-only API user/token for the Homepage Proxmox widget (secret saved on the control machine)
+##############################################
+- name: "Create the read-only Proxmox API user and token for Homepage"
+  hosts: proxmox_nodes
+  become: true
+  gather_facts: false
+
+  roles:
+    - role: proxmox-api-token
+      tags:
+        - deploy-infra
+        - proxmox-api-token
+
+##############################################
 # Running in all hosts
 ##############################################
 - name: "Creating the user and configuring ssh"

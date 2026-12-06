@@ -1,0 +1,9 @@
+---
+# Read-only Proxmox API user/token used by the Homepage dashboard widget.
+# Keep proxmox_homepage_user / proxmox_homepage_token_name in sync with homepage_proxmox_token_id in stacks/group_vars/all/stacks.yml.
+proxmox_homepage_user: "homepage@pve"
+proxmox_homepage_token_name: "homepage"
+proxmox_homepage_role: "PVEAuditor"          # read-only
+# Where the generated token secret is kept on the control machine (0600, outside the repo).
+# Proxmox shows a token secret only once, so the stacks layer reads it from here.
+proxmox_homepage_secret_file: "{{ lookup('ansible.builtin.env', 'HOME') }}/.config/homelab-iac/homepage_proxmox_token"
