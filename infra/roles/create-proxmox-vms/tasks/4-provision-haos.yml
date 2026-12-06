@@ -65,3 +65,27 @@
   loop: "{{ groups['haos_hosts'] | default([]) }}"
   loop_control:
     loop_var: haos_host
+
+# Managed configuration.yaml (reverse-proxy trust for Caddy); validated and rolled back on failure.
+- name: "Push the Home Assistant configuration.yaml"
+  ansible.builtin.include_tasks:
+    file: 4c-haos-config.yml
+    apply:
+      tags: [haos-config]
+  loop: "{{ groups['haos_hosts'] | default([]) }}"
+  loop_control:
+    loop_var: haos_host
+  tags:
+    - haos-config
+
+# HA >= 2026.11 keeps the HTTP settings in .storage/http (YAML is ignored): reverse-proxy trust for Caddy.
+- name: "Patch the Home Assistant HTTP store (reverse-proxy trust)"
+  ansible.builtin.include_tasks:
+    file: 4d-haos-http-store.yml
+    apply:
+      tags: [haos-config]
+  loop: "{{ groups['haos_hosts'] | default([]) }}"
+  loop_control:
+    loop_var: haos_host
+  tags:
+    - haos-config

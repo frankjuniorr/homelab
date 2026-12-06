@@ -1,0 +1,58 @@
+# Included once per host of the `haos_hosts` group (loop var: haos_host).
+# Pushes the managed configuration.yaml into Home Assistant through the QEMU guest agent:
+# only when it differs (sha256), validated with `ha core check` (rolled back on failure), then core restart.
+- name: "Render the desired configuration.yaml"
+  ansible.builtin.set_fact:
+    haos_cfg_b64: "{{ lookup('ansible.builtin.template', 'haos/configuration.yaml.j2') | b64encode }}"
+    haos_cfg_sha: "{{ lookup('ansible.builtin.template', 'haos/configuration.yaml.j2') | hash('sha256') }}"
+    haos_cfg_path: /mnt/data/supervisor/homeassistant/configuration.yaml
+    haos_vmid: "{{ hostvars[haos_host].proxmox_vm_id }}"
+
+- name: "Read the current configuration.yaml checksum"
+  ansible.builtin.command: >-
+    qm guest exec {{ haos_vmid }} --timeout 30 -- sha256sum {{ haos_cfg_path }}
+  register: haos_cfg_current
+  changed_when: false
+
+- name: "Push configuration.yaml, validate it and restart Home Assistant Core"
+  when: haos_cfg_sha not in ((haos_cfg_current.stdout | from_json)['out-data'] | default(''))
+  block:
+    - name: "Back up the current configuration.yaml"
+      ansible.builtin.command: >-
+        qm guest exec {{ haos_vmid }} --timeout 30 --
+        cp {{ haos_cfg_path }} {{ haos_cfg_path }}.bak
+
+    - name: "Write the managed configuration.yaml"
+      ansible.builtin.command:
+        argv:
+          - qm
+          - guest
+          - exec
+          - "{{ haos_vmid }}"
+          - --timeout
+          - "30"
+          - --
+          - /bin/sh
+          - -c
+          - "echo {{ haos_cfg_b64 }} | base64 -d > {{ haos_cfg_path }}"
+
+    - name: "Validate the configuration (ha core check)"
+      ansible.builtin.command: >-
+        qm guest exec {{ haos_vmid }} --timeout 180 -- ha core check --raw-json
+      register: haos_cfg_check
+      changed_when: false
+      failed_when: >-
+        ((haos_cfg_check.stdout | from_json)['out-data'] | default('{}') | from_json)['result'] | default('error') != 'ok'
+
+    - name: "Restart Home Assistant Core to apply it"
+      ansible.builtin.command: >-
+        qm guest exec {{ haos_vmid }} --timeout 300 -- ha core restart
+  rescue:
+    - name: "Restore the previous configuration.yaml"
+      ansible.builtin.command: >-
+        qm guest exec {{ haos_vmid }} --timeout 30 --
+        cp {{ haos_cfg_path }}.bak {{ haos_cfg_path }}
+
+    - name: "Fail: the managed configuration.yaml was rejected"
+      ansible.builtin.fail:
+        msg: "Home Assistant rejected the managed configuration.yaml; the previous one was restored (see {{ haos_cfg_path }}.bak)."

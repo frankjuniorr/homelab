@@ -1,0 +1,18 @@
+# Managed by Ansible: infra/roles/create-proxmox-vms/templates/haos/configuration.yaml.j2
+# Pushed to /config/configuration.yaml by `just deploy-infra` (4c-haos-config.yml). Edits made directly
+# in Home Assistant are overwritten on the next deploy — change this file instead.
+
+# Loads default set of integrations. Do not remove.
+default_config:
+
+# Load frontend themes from the themes folder
+frontend:
+  themes: !include_dir_merge_named themes
+
+automation: !include automations.yaml
+script: !include scripts.yaml
+scene: !include scenes.yaml
+
+# NOTE: since HA 2026.11 the `http:` block is migrated to .storage/http once and YAML is ignored afterwards
+# (and a leftover `http:` raises a repair issue). The reverse-proxy settings for Caddy are therefore
+# managed in 4d-haos-http-store.yml, not here.

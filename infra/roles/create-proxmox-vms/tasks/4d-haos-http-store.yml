@@ -1,0 +1,58 @@
+# Included once per host of the `haos_hosts` group (loop var: haos_host).
+# HA >= 2026.11 stores the HTTP settings in /config/.storage/http and ignores `http:` in YAML after the first
+# migration. Reverse-proxy trust for Caddy (netuno) is therefore patched in that store, with the core STOPPED
+# (HA would otherwise keep its in-memory copy). Idempotent: only acts when the store differs.
+- name: "Read the stored HTTP config"
+  ansible.builtin.command: >-
+    qm guest exec {{ hostvars[haos_host].proxmox_vm_id }} --timeout 30 --
+    cat /mnt/data/supervisor/homeassistant/.storage/http
+  register: haos_http_raw
+  changed_when: false
+
+- name: "Compute whether the stored HTTP config needs the proxy settings"
+  ansible.builtin.set_fact:
+    haos_proxy_ip: "{{ hostvars[groups['docker_hosts'][0]].ansible_host }}"
+    haos_http_stable: "{{ ((haos_http_raw.stdout | from_json)['out-data'] | from_json)['data']['stable'] }}"
+
+- name: "Patch the stored HTTP config (core stopped), then start Home Assistant Core"
+  when: >-
+    not (haos_http_stable.use_x_forwarded_for | default(false)) or
+    (haos_http_stable.trusted_proxies | default([])) != [haos_proxy_ip]
+  vars:
+    haos_http_patch: |
+      import json
+      p = "/config/.storage/http"
+      d = json.load(open(p))
+      d["data"]["stable"]["use_x_forwarded_for"] = True
+      d["data"]["stable"]["trusted_proxies"] = ["{{ haos_proxy_ip }}"]
+      json.dump(d, open(p, "w"), indent=2)
+  block:
+    - name: "Stop Home Assistant Core"
+      ansible.builtin.command: >-
+        qm guest exec {{ hostvars[haos_host].proxmox_vm_id }} --timeout 120 -- ha core stop
+
+    - name: "Patch /config/.storage/http using the Home Assistant image"
+      ansible.builtin.command:
+        argv:
+          - qm
+          - guest
+          - exec
+          - "{{ hostvars[haos_host].proxmox_vm_id }}"
+          - --timeout
+          - "120"
+          - --
+          - /bin/sh
+          - -c
+          - >-
+            echo {{ haos_http_patch | b64encode }} | base64 -d > /tmp/patch_http.py &&
+            docker run --rm --entrypoint python3
+            -v /mnt/data/supervisor/homeassistant:/config -v /tmp/patch_http.py:/patch.py
+            $(docker inspect homeassistant --format '{{ '{{' }}.Config.Image{{ '}}' }}') /patch.py
+      register: haos_http_patched
+      failed_when: >-
+        haos_http_patched.rc != 0 or
+        (haos_http_patched.stdout | from_json)['exitcode'] | default(1) != 0
+  always:
+    - name: "Start Home Assistant Core"
+      ansible.builtin.command: >-
+        qm guest exec {{ hostvars[haos_host].proxmox_vm_id }} --timeout 120 -- ha core start

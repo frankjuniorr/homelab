@@ -29,6 +29,7 @@
   tags:
     - proxmox-init
     - vms
+    - haos-config
 
 - name: "Step 5: Write Proxmox Notes for VMs"
   ansible.builtin.include_role:
