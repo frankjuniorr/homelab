@@ -19,10 +19,15 @@ This monorepo replaces the former `homelab-iac` and `homelab-deploys` repositori
 
 ### Current scope (Phase 1 — Foundation)
 
-| Guest | What runs | Layer |
-|---|---|---|
-| **`netuno`** (VM, `192.168.1.51`) | Docker host: **AdGuard Home** (DNS), **Tailscale** (subnet router for remote access, works behind CGNAT), **Duplicati** (encrypted off-site backup), **Glances** (quick host/container monitor at `https://glances.<domain>`), **Caddy** (reverse proxy: `https://<service>.<domain>` with TLS from its internal CA) | `infra/` creates the VM, `stacks/` deploys the services |
-| **`terra`** (VM, `192.168.1.54`) | **Home Assistant OS** | `infra/` |
+| Service | Description |
+|---|---|
+| **Proxmox** | Hypervisor that hosts the VMs |
+| **Home Assistant** | Home automation |
+| **AdGuard Home** | DNS and ad blocking |
+| **Tailscale** | Subnet router for remote access (works behind CGNAT) |
+| **Caddy** | Reverse proxy: `https://<service>.<domain>` with TLS from its internal CA |
+| **Glances** | Quick host/container monitor |
+| **Duplicati** | Encrypted off-site backup (currently disabled) |
 
 Each docker service has a feature flag (`<name>_enabled` in `stacks/group_vars/all/stacks.yml`; Duplicati is currently **disabled** until Phase 2). Backups: Duplicati for the stack data + a weekly Proxmox `vzdump` of both VMs.
 
