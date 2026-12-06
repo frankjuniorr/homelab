@@ -20,11 +20,7 @@ filtering:
   filtering_enabled: true
   rewrites:
     - domain: "*.{{ homelab_domain }}"
-      answer: {{ homelab_gateway_ip }}
-{% if haos_ip | length > 0 %}
-    - domain: "ha.{{ homelab_domain }}"
-      answer: {{ haos_ip }}
-{% endif %}
+      answer: {{ netuno_ip }}   # Caddy (reverse proxy) on netuno
 filters:
   - enabled: true
     url: https://adguardteam.github.io/HostlistsRegistry/assets/filter_1.txt

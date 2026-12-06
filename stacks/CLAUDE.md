@@ -6,11 +6,15 @@ Deploys the Phase 1 services as docker-compose stacks on the Docker VM `netuno`,
 just deploy-stacks → stacks/main.yaml → role docker-stacks → SSH → /opt/stacks/<stack>/
 ```
 
+## Feature flags (enable/disable a service)
+
+`stacks/group_vars/all/stacks.yml` has one boolean per docker service: `adguard_enabled`, `tailscale_enabled`, `duplicati_enabled`, `caddy_enabled`. It is the global switch: when `false` the stack is still rendered, but its container is stopped (never started), its Caddy route is omitted from the `Caddyfile`, it is dropped from `just urls`, and `just doctor` reports it as disabled. To flip: edit the flag, then `just deploy-stacks` (Caddy needs the re-render). New docker services must add their `<name>_enabled` flag, the `enabled:` entry in `docker_stacks`, and `{% if <name>_enabled | bool %}` around their Caddy block and `just urls` line.
+
 ## Layout
 
-- `main.yaml` — one `docker-stacks` role run per stack (`stack_name`), tags `docker-stacks` + the stack name. Order: adguard → tailscale → duplicati.
+- `main.yaml` — one `docker-stacks` role run per stack (`stack_name`), tags `docker-stacks` + the stack name. Order: adguard → tailscale → duplicati → caddy.
 - `group_vars/all/stacks.yml` — source of truth: `docker_stacks` list (dirs, required vars, env, seed templates), pinned image versions (Renovate-tracked), `haos_ip` (derived from `shared/hosts.yaml`).
-- `group_vars/all/vars.yml` — domain (`homelab_domain`).
+- `group_vars/all/vars.yml` — domain (`homelab_domain`, internal; there is no public domain).
 - `group_vars/all/vault.yml` — encrypted stack secrets.
 - `roles/docker-stacks/` — generic role: asserts required secrets, creates `/opt/stacks/<name>/` + data dirs, renders `compose.yaml` and `.env` (0600, `no_log`), renders seed configs only when missing (`force: false`), runs `community.docker.docker_compose_v2`.
 - Inventory: `../shared/hosts.yaml` (play targets the `docker_hosts` group).
@@ -19,9 +23,10 @@ just deploy-stacks → stacks/main.yaml → role docker-stacks → SSH → /opt/
 
 | Stack | Notes |
 |---|---|
-| `adguard` | Host network, DNS on 53, UI on 3000. Seed `AdGuardHome.yaml` (admin + rewrites `*.<domain>` → gateway IP, `ha.<domain>` → `haos_ip`) is written once; afterwards the UI owns it. |
+| `adguard` | Host network, DNS on 53, UI on 3000. Seed `AdGuardHome.yaml` (admin + rewrite `*.<domain>` → `netuno_ip`, where Caddy answers) is written once; afterwards the UI owns it. |
 | `tailscale` | Subnet Router `homelab-router` advertising `192.168.1.0/24`, tag `tag:homelab`. Requires `vault_tailscale_authkey` (the play asserts it is non-empty). |
-| `duplicati` | UI on 8200; `/opt/stacks` mounted read-only as source. Does NOT take consistent DB dumps — dump databases to a folder it reads (Phase 2). |
+| `caddy` | Reverse proxy, host network, 80/443. `https://{proxmox,adguard,ha}.<domain>` (routes for disabled services are omitted by the Caddyfile template) with certificates from Caddy's **internal CA** (`tls internal`). The `Caddyfile` is a `managed_templates` entry (re-rendered every run; Caddy restarts on change). `data/` holds the CA root key — it is covered by the Duplicati backup. |
+| `duplicati` | **Disabled for now** (`duplicati_enabled: false`; see Feature flags — enable it before Phase 2). UI on 8200; `/opt/stacks` mounted read-only as source. Does NOT take consistent DB dumps — dump databases to a folder it reads (Phase 2). |
 
 ## Vault keys (`stacks/group_vars/all/vault.yml`)
 
@@ -35,7 +40,14 @@ Deploy AdGuard **before** relying on `ha.<domain>` and the Tailscale split-DNS. 
 
 1. Router: set the DHCP DNS → `192.168.1.51` (netuno), keeping a secondary DNS as contingency. (`terra` gets its fixed IP `192.168.1.54` from the infra layer; no DHCP reservation needed.)
 2. Tailscale admin console: create the auth key, approve the subnet route, disable key expiry for `homelab-router`, add split-DNS (custom nameserver = AdGuard IP, restricted to the domain), ACLs. Test from mobile data.
-3. Duplicati UI: create the Google Drive job (AES-256; passphrase in the password manager), then run a real restore test.
+3. Trust the Caddy root CA: the control machine gets it from `just trust-ca` (run by `just init`/`just deploy`, script `scripts/trust-caddy-ca.sh`); on other clients (phone, other PCs): copy `/opt/stacks/caddy/data/caddy/pki/authorities/local/root.crt` from netuno and install it as a trusted root. Without it, browsers warn.
+4. Home Assistant `trusted_proxies` is NOT manual: the infra layer applies it (`just deploy-ha-config`; HA ≥ 2026.11 keeps it in `.storage/http`, not in YAML).
+5. AdGuard already running? The seed is written only once: in the UI (Filters → DNS rewrites) set `*.<domain>` → netuno IP.
+6. Duplicati UI: create the Google Drive job (AES-256; passphrase in the password manager), then run a real restore test.
+
+## Adding a service behind Caddy
+
+Add a site block to `templates/caddy/Caddyfile.j2` (`<name>.{{ homelab_domain }}` + `tls internal` + `reverse_proxy`) and re-run `just deploy-stacks caddy`; the `*.<domain>` wildcard rewrite in AdGuard already resolves the new name.
 
 ## Adding a stack
 

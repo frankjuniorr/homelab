@@ -33,28 +33,38 @@ install-hooks:
 # 1. Instala o hook e verifica dependências do host
 # 2. Instala coleções Ansible do Galaxy (infra + stacks)
 # 3. Configura o SSH local (~/.ssh/config) e /etc/hosts a partir do inventário
+# 4. Confia na CA raiz do Caddy nesta máquina (pula se o Caddy ainda não foi implantado)
 init: install-hooks
     cd scripts && ./check_dependencies.sh
     ansible-galaxy install -r infra/requirements.yml
     ansible-galaxy collection install -r stacks/requirements.yml
     cd infra && {{ansible_cmd}} configure-ssh.yaml
+    ./scripts/trust-caddy-ca.sh
+
+# Instala a CA raiz do Caddy como confiável nesta máquina (sistema + browsers); roda também no `init`
+trust-ca:
+    ./scripts/trust-caddy-ca.sh
 
 ############################################################################
 # DEPLOY
 ############################################################################
 # Deploy completo: infra (VMs no Proxmox) → stacks (docker-compose na netuno)
-deploy: deploy-infra deploy-stacks
+deploy: deploy-infra deploy-stacks trust-ca
 
 # Camada infra: imagem/template cloud-init, VMs (netuno, terra), job de vzdump e Docker na netuno
 deploy-infra: secrets-encrypt init
     cd infra && {{ansible_cmd}} main.yaml --tags "proxmox-init,deploy-infra"
     cd infra && {{ansible_cmd}} main.yaml --tags "post-deploy"
 
+# Empurra só o configuration.yaml gerenciado para o Home Assistant (valida; reverte se falhar; reinicia o core)
+deploy-ha-config:
+    cd infra && {{ansible_cmd}} main.yaml --tags "haos-config"
+
 # Apenas as VMs (netuno/Docker e terra/Home Assistant OS)
 deploy-vms:
     cd infra && {{ansible_cmd}} main.yaml --tags "vms"
 
-# Camada stacks: AdGuard → Tailscale → Duplicati na netuno
+# Camada stacks: AdGuard → Tailscale → Duplicati → Caddy na netuno
 # Exemplos: just deploy-stacks | just deploy-stacks adguard | just deploy-stacks duplicati
 deploy-stacks tag="docker-stacks":
     cd stacks && {{ansible_cmd}} main.yaml --tags "{{tag}}"
@@ -144,6 +154,19 @@ plugin state:
 # Diagnóstico completo da infraestrutura (requer `gum`)
 doctor:
     ./scripts/doctor.sh
+
+# Imprime as URLs (via Caddy/TLS) dos serviços habilitados (feature flags em stacks/group_vars/all/stacks.yml)
+urls:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    flags=stacks/group_vars/all/stacks.yml
+    domain=$(awk -F': *' '$1=="homelab_domain" {print $2}' stacks/group_vars/all/vars.yml)
+    enabled() { awk -F': *' -v k="$1_enabled" '$1==k {print $2}' "$flags" | grep -q '^true'; }
+    if ! enabled caddy; then echo "Caddy desabilitado (caddy_enabled: false) — sem URLs HTTPS."; exit 0; fi
+    printf "%-16s %s\n" "Proxmox"        "https://proxmox.$domain"
+    enabled adguard   && printf "%-16s %s\n" "AdGuard Home"   "https://adguard.$domain"
+    enabled duplicati && printf "%-16s %s\n" "Duplicati"      "https://duplicati.$domain"
+    printf "%-16s %s\n" "Home Assistant" "https://ha.$domain"
 
 # TUI interativa para revisar/aprovar/mergear PRs (requer gum)
 pr-review:

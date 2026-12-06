@@ -25,6 +25,14 @@
       "matchStrings": ["duplicati_image_version:\\s*\"(?<currentValue>[\\d.]+)\""],
       "datasourceTemplate": "docker",
       "depNameTemplate": "lscr.io/linuxserver/duplicati"
+    },
+    {
+      "description": "Caddy Docker image version",
+      "customType": "regex",
+      "managerFilePatterns": ["/^stacks/group_vars/all/stacks\\.yml$/"],
+      "matchStrings": ["caddy_image_version:\\s*\"(?<currentValue>[\\d.]+)\""],
+      "datasourceTemplate": "docker",
+      "depNameTemplate": "caddy"
     }
   ]
 }

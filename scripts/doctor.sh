@@ -97,17 +97,64 @@ done
 # --- 4. Service Checks ---
 header "📦 SERVICES DEEP DIVE"
 
-# AdGuard (docker-compose on netuno)
-subheader "🛡️ AdGuardHome (docker)"
-if check_ssh "docker"; then
-  HTTP_STATUS=$(curl -Is -o /dev/null -w "%{http_code}" http://192.168.1.51:3000)
-  if [[ "$HTTP_STATUS" =~ ^(200|301|302)$ ]]; then
-    gum style --foreground "$COLOR_SUCCESS" --bold "✅ AdGuard Web responding (Status: $HTTP_STATUS)"
+# Feature flags (<name>_enabled) live in stacks/group_vars/all/stacks.yml — single source of truth.
+REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+FLAGS_FILE="$REPO_ROOT/stacks/group_vars/all/stacks.yml"
+
+function flag_enabled() {
+  awk -F': *' -v k="${1}_enabled" '$1==k {print $2}' "$FLAGS_FILE" | grep -q '^true'
+}
+
+# HTTP status of a URL (000 when unreachable). -k: Proxmox/Caddy use self-signed/internal certs.
+function http_code() {
+  curl -ks -o /dev/null -m 4 -w "%{http_code}" "$1" 2>/dev/null || echo "000"
+}
+
+DOCKER_OK=false
+check_ssh "docker" && DOCKER_OK=true
+DOCKER_PS=""
+$DOCKER_OK && DOCKER_PS=$(ssh -q docker "docker ps -a --format '{{.Names}}|{{.Status}}'" 2>/dev/null)
+
+# Docker services: "flag-name|container|description"
+DOCKER_SERVICES=(
+  "adguard|adguardhome|DNS + ad-blocking"
+  "tailscale|tailscale|Subnet router (remote access)"
+  "duplicati|duplicati|Encrypted off-site backup"
+  "caddy|caddy|TLS reverse proxy"
+)
+
+subheader "🐳 Docker services (VM netuno)"
+rows=""
+for entry in "${DOCKER_SERVICES[@]}"; do
+  IFS='|' read -r name container desc <<<"$entry"
+  if flag_enabled "$name"; then flag="✅ enabled"; else flag="⏸️  disabled"; fi
+  state=$(grep -E "^${container}\|" <<<"$DOCKER_PS" | cut -d'|' -f2)
+  if ! $DOCKER_OK; then
+    result="❓ netuno unreachable"
+  elif flag_enabled "$name"; then
+    if [[ "$state" == Up* ]]; then result="🟢 running ($state)"; else result="🔴 expected up, got: ${state:-no container}"; fi
   else
-    gum style --foreground "$COLOR_ERROR" --bold "❌ AdGuard Web NOT responding on port 3000 (Status: $HTTP_STATUS)"
+    if [[ -z "$state" || "$state" != Up* ]]; then result="⚪ stopped (as intended)"; else result="🟠 running but disabled!"; fi
   fi
-  echo "🐳 Containers:"
-  ssh -q docker "docker ps --format '{{.Names}}	{{.Status}}'" | gum style --foreground "$COLOR_INFO" || echo "No containers found."
+  rows+="$name,$desc,$flag,${result//,/;}\n"
+done
+echo -e "$rows" | sed '/^$/d' | gum table $TABLE_STYLE --print --columns "Service,Role,Flag,Status"
+
+# Services living in their own VM / on the hypervisor (not docker, no feature flag)
+subheader "🖥️ VM & host services"
+ha_code=$(http_code "http://haos")
+pve_code=$(http_code "https://proxmox:8006")
+vm_rows=""
+[[ "$pve_code" =~ ^(200|301|302|401)$ ]] && pve="🟢 UI responding ($pve_code)" || pve="🔴 UI not responding ($pve_code)"
+[[ "$ha_code" =~ ^(200|301|302|307)$ ]] && ha="🟢 UI responding ($ha_code)" || ha="🔴 UI not responding ($ha_code)"
+vm_rows+="Proxmox VE,hypervisor (bare metal),$pve\n"
+vm_rows+="Home Assistant,VM terra (HAOS),$ha\n"
+echo -e "$vm_rows" | sed '/^$/d' | gum table $TABLE_STYLE --print --columns "Service,Where,Status"
+
+# HTTPS exposure through Caddy — only for enabled services
+if flag_enabled caddy && $DOCKER_OK; then
+  subheader "🔐 URLs via Caddy"
+  just --justfile "$REPO_ROOT/Justfile" --working-directory "$REPO_ROOT" urls 2>/dev/null | gum style --foreground "$COLOR_INFO"
 fi
 
 # --- 6. Local Configuration ---

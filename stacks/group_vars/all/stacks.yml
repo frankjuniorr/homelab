@@ -4,10 +4,21 @@
 # Secrets (vault_*) live in vault.yml — add them with: just secrets-edit
 ##############################################################
 
+# Feature flags — global on/off switch per docker service (single source of truth).
+#   false => the stack is still rendered, but its container is kept stopped, it is dropped from
+#            the Caddyfile and from `just urls`, and `just doctor` reports it as disabled.
+#   true  => `just deploy-stacks [<name>]` brings it up and everything is exposed again.
+# After flipping a flag, re-run `just deploy-stacks` (Caddy needs it to re-render its routes).
+adguard_enabled: true
+tailscale_enabled: true
+duplicati_enabled: false   # Phase 1: nothing worth backing up yet — enable before Phase 2 (PostgreSQL)
+caddy_enabled: true
+
 # Image versions (tracked by Renovate — see renovate.json)
 adguard_image_version: "v0.107.80"
 tailscale_image_version: "v1.104.7"
 duplicati_image_version: "2.4.1"
+caddy_image_version: "2.11.9"
 
 docker_timezone: "America/Recife"
 
@@ -17,7 +28,8 @@ adguard_admin_user: admin
 adguard_upstream_dns:
   - https://dns.cloudflare.com/dns-query
   - https://dns.google/dns-query
-homelab_gateway_ip: "192.168.1.200"   # Envoy Gateway IP (reserved for the Kubernetes phase — harmless until then)
+netuno_ip: "{{ hostvars['docker'].ansible_host }}"   # *.<domain> resolves here (Caddy runs on netuno)
+proxmox_ip: "{{ hostvars['proxmox'].ansible_host }}"
 haos_ip: "{{ hostvars['haos'].ansible_host }}"   # single source of truth: shared/hosts.yaml (the infra layer configures this fixed IP inside HAOS)
 
 # Tailscale (Subnet Router)
@@ -28,21 +40,33 @@ tailscale_tag: "tag:homelab"
 # Duplicati
 duplicati_ui_port: 8200
 
+# Caddy (reverse proxy + TLS) — upstream ports are the *_ui_port vars above; Proxmox :8006 is fixed in the Caddyfile
+# HA 2026.11+ serves the UI on :80; :8123 only 307-redirects to http://<host>/ (proxying it makes a redirect loop)
+haos_ui_port: 80
+
 # Source of truth for the stacks. `required_vars` are asserted before anything is written.
 docker_stacks:
   - name: adguard
+    enabled: "{{ adguard_enabled }}"
     data_dirs: [data/work, data/conf]
     required_vars: [vault_adguard_admin_password_hash]
     extra_templates:
       - { src: AdGuardHome.yaml.j2, dest: data/conf/AdGuardHome.yaml, mode: "0600" }
   - name: tailscale
+    enabled: "{{ tailscale_enabled }}"
     data_dirs: [state]
     required_vars: [vault_tailscale_authkey]
     env:
       TS_AUTHKEY: "{{ vault_tailscale_authkey }}"
   - name: duplicati
+    enabled: "{{ duplicati_enabled }}"
     data_dirs: [data, backups]
     required_vars: [vault_duplicati_ui_password, vault_duplicati_settings_key]
     env:
       DUPLICATI_UI_PASSWORD: "{{ vault_duplicati_ui_password }}"
       SETTINGS_ENCRYPTION_KEY: "{{ vault_duplicati_settings_key }}"
+  - name: caddy
+    enabled: "{{ caddy_enabled }}"
+    data_dirs: [conf, data, config]
+    managed_templates:   # re-rendered on every run (unlike extra_templates); Caddy is restarted when they change
+      - { src: Caddyfile.j2, dest: conf/Caddyfile }

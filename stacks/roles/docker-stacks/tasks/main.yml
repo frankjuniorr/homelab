@@ -6,10 +6,14 @@
 #   /opt/stacks/<name>/compose.yaml   (rendered from templates/<name>/compose.yaml.j2)
 #   /opt/stacks/<name>/.env           (0600, rendered from the stack `env` map, secrets from the vault)
 #   /opt/stacks/<name>/data/...       (bind-mounted volumes — this is what the backup reads)
+#
+# `enabled` on a stack (fed by the <name>_enabled feature flag in stacks.yml) — when false it renders everything (compose, .env, config) but never starts it, and
+# stops it if already running. Flip the flag to true and re-run to bring it up.
 
 - name: "Load the stack definition for {{ stack_name }}"
   ansible.builtin.set_fact:
     stack: "{{ docker_stacks | selectattr('name', 'equalto', stack_name) | first }}"
+    stack_enabled: "{{ (docker_stacks | selectattr('name', 'equalto', stack_name) | first).enabled | default(true) | bool }}"
 
 - name: "Assert that every required secret/variable is defined and not empty"
   ansible.builtin.assert:
@@ -54,8 +58,24 @@
     label: "{{ item.dest }}"
   no_log: true
 
-- name: "Start the {{ stack.name }} stack"
+- name: "Render managed config files for {{ stack.name }} (always)"
+  ansible.builtin.template:
+    src: "{{ stack.name }}/{{ item.src }}"
+    dest: "{{ docker_stacks_root }}/{{ stack.name }}/{{ item.dest }}"
+    mode: "{{ item.mode | default('0644') }}"
+  loop: "{{ stack.managed_templates | default([]) }}"
+  loop_control:
+    label: "{{ item.dest }}"
+  register: managed_configs
+
+- name: "{{ 'Start' if stack_enabled else 'Keep stopped' }} the {{ stack.name }} stack"
   community.docker.docker_compose_v2:
     project_src: "{{ docker_stacks_root }}/{{ stack.name }}"
-    state: present
-    pull: missing
+    state: "{{ 'present' if stack_enabled else 'stopped' }}"
+    pull: "{{ 'missing' if stack_enabled else 'never' }}"
+
+- name: "Restart {{ stack.name }} to pick up changed managed config"
+  community.docker.docker_compose_v2:
+    project_src: "{{ docker_stacks_root }}/{{ stack.name }}"
+    state: restarted
+  when: stack_enabled and (managed_configs.changed | default(false))

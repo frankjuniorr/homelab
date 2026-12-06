@@ -26,3 +26,8 @@
       vars:
         stack_name: duplicati
       tags: [docker-stacks, duplicati]
+
+    - role: docker-stacks
+      vars:
+        stack_name: caddy
+      tags: [docker-stacks, caddy]

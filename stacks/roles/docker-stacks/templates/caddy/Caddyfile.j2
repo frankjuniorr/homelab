@@ -1,0 +1,30 @@
+# Managed by Ansible (stacks/roles/docker-stacks/templates/caddy/Caddyfile.j2) — do not edit on the host.
+# Certificates: Caddy internal CA. Plain-HTTP requests are redirected to HTTPS automatically.
+
+proxmox.{{ homelab_domain }} {
+	tls internal
+	reverse_proxy https://{{ proxmox_ip }}:8006 {
+		transport http {
+			tls_insecure_skip_verify   # Proxmox uses a self-signed certificate
+		}
+	}
+}
+
+{% if adguard_enabled | bool %}
+adguard.{{ homelab_domain }} {
+	tls internal
+	reverse_proxy 127.0.0.1:{{ adguard_ui_port }}
+}
+{% endif %}
+
+{% if duplicati_enabled | bool %}
+duplicati.{{ homelab_domain }} {
+	tls internal
+	reverse_proxy 127.0.0.1:{{ duplicati_ui_port }}
+}
+{% endif %}
+
+ha.{{ homelab_domain }} {
+	tls internal
+	reverse_proxy {{ haos_ip }}:{{ haos_ui_port }}
+}

@@ -16,7 +16,7 @@ Proxmox VMs   docker-compose on netuno
 | Directory | Role | Details |
 |---|---|---|
 | `infra/` | Proxmox layer: cloud-init template, VMs `netuno` (Docker host) and `terra` (Home Assistant OS), weekly `vzdump`, Docker install, local SSH/`/etc/hosts` | `infra/CLAUDE.md` |
-| `stacks/` | Workload layer: compose stacks on `netuno` — AdGuard, Tailscale, Duplicati | `stacks/CLAUDE.md` |
+| `stacks/` | Workload layer: compose stacks on `netuno` — AdGuard, Tailscale, Duplicati, Caddy (TLS reverse proxy) | `stacks/CLAUDE.md` |
 | `shared/` | Single inventory `hosts.yaml` (Ansible-Vault encrypted) + `hosts.sample.yaml` + the `beautiful_output` callback plugin | below |
 | `scripts/` | `check_dependencies.sh`, `doctor.sh`, `pre-commit.sh`, `pr-review.sh`, icon tools | |
 | `images/` | Icons used in Proxmox notes | |
@@ -39,11 +39,14 @@ just init              # Hook + dependency check + Galaxy collections + local SS
 # Deploy
 just deploy            # infra → stacks
 just deploy-infra      # VMs, vzdump job, Docker on netuno (template 900 is deleted at the end)
-just deploy-stacks     # AdGuard → Tailscale → Duplicati   (just deploy-stacks adguard | tailscale | duplicati)
+just deploy-ha-config   # push the managed Home Assistant configuration.yaml (validate, rollback, restart core)
+just deploy-stacks     # AdGuard → Tailscale → Duplicati → Caddy   (just deploy-stacks adguard | tailscale | duplicati | caddy)
 
 # Operate
 just update | update-guests | update-proxmox
 just start | stop      # power the VMs on/off
+just trust-ca         # trust Caddy's root CA on this machine (also part of init/deploy)
+just urls              # print the service URLs (https://<service>.<domain> via Caddy)
 just doctor            # health check (needs `gum`)
 just destroy           # remove VMs + template and clean local SSH files
 
@@ -97,9 +100,16 @@ Use the specialist instead of improvising:
 | Anything broken (Proxmox, DNS, VPN, backups, Docker host) | agent `homelab-troubleshooter` |
 | Any git / GitHub operation (commits, branches, PRs) | agent `git-specialist` |
 | Linux/systemd problems on the control machine | agent `linux-specialist` |
+| Obsidian vault (Brain) documentation | agent `brain` |
 | Open-ended code search | agent `Explore` |
 
 Run independent agent tasks in parallel.
+
+## Documentation Sync (Obsidian)
+
+The project's reference documentation lives in the Brain vault: `obsidian://open?vault=Brain&file=06.%20Spaces%2FWiki%2FProjects%2FHomelab%2FMonorepo%20homelab` (note `06. Spaces/Wiki/Projects/Homelab/Monorepo homelab`).
+
+**Whenever a commit closes an implementation** (new/changed role, stack, `just` command, inventory/vault key, architecture or convention), **before committing**, delegate to the `brain` agent to review that note and update it so it matches the change. Always do this — don't skip it for "small" changes; if nothing needs updating, the agent must say so explicitly. Mention in the final report what was updated in the note. Never put secrets or real values from the encrypted inventory into the note.
 
 ## Gotchas
 
