@@ -16,7 +16,7 @@ Proxmox VMs   docker-compose on netuno
 | Directory | Role | Details |
 |---|---|---|
 | `infra/` | Proxmox layer: cloud-init template, VMs `netuno` (Docker host) and `terra` (Home Assistant OS), weekly `vzdump`, Docker install, local SSH/`/etc/hosts` | `infra/CLAUDE.md` |
-| `stacks/` | Workload layer: compose stacks on `netuno` — AdGuard, Tailscale, Duplicati, Glances (monitor), Homepage (start page), Caddy (TLS reverse proxy) | `stacks/CLAUDE.md` |
+| `stacks/` | Workload layer: compose stacks on `netuno` — AdGuard, Tailscale, Duplicati, Glances (monitor), Homepage (start page), Atuin (history sync), Caddy (TLS reverse proxy) | `stacks/CLAUDE.md` |
 | `shared/` | Single inventory `hosts.yaml` (Ansible-Vault encrypted) + `hosts.sample.yaml` + the `beautiful_output` callback plugin | below |
 | `scripts/` | `check_dependencies.sh`, `doctor.sh`, `pre-commit.sh`, `pr-review.sh`, icon tools | |
 | `images/` | Icons used in Proxmox notes | |
@@ -40,7 +40,7 @@ just init              # Hook + dependency check + Galaxy collections + local SS
 just deploy            # infra → stacks
 just deploy-infra      # VMs, vzdump job, Docker on netuno (template 900 is deleted at the end)
 just deploy-ha-config   # push the managed Home Assistant configuration.yaml (validate, rollback, restart core)
-just deploy-stacks     # AdGuard → Tailscale → Duplicati → Glances → Homepage → Caddy   (just deploy-stacks adguard | tailscale | duplicati | glances | homepage | caddy)
+just deploy-stacks     # AdGuard → Tailscale → Duplicati → Glances → Homepage → Atuin → Caddy   (just deploy-stacks adguard | tailscale | duplicati | glances | homepage | atuin | caddy)
 
 # Operate
 just update | update-guests | update-proxmox

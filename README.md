@@ -27,6 +27,7 @@ This monorepo replaces the former `homelab-iac` and `homelab-deploys` repositori
 | **Tailscale** | Subnet router for remote access (works behind CGNAT) |
 | **Caddy** | Reverse proxy: `https://<service>.<domain>` with TLS from its internal CA |
 | **Glances** | Quick host/container monitor |
+| **Atuin** | Self-hosted shell-history sync server (end-to-end encrypted, SQLite) |
 | **Homepage** | Start page with shortcuts to the homelab, the router and the VPS services |
 | **Duplicati** | Encrypted off-site backup (currently disabled) |
 
@@ -41,7 +42,7 @@ Kubernetes and the remaining phases (PostgreSQL/Garage consolidation, user apps,
 ```
 homelab/
 ├── infra/      # Ansible: Proxmox template, VMs (netuno, terra), vzdump job, Docker install, local SSH
-├── stacks/     # Ansible + compose: AdGuard, Tailscale, Duplicati, Glances, Homepage, Caddy on netuno
+├── stacks/     # Ansible + compose: AdGuard, Tailscale, Duplicati, Glances, Homepage, Atuin, Caddy on netuno
 ├── shared/     # single inventory (Ansible-Vault encrypted) + sample + callback plugin
 ├── scripts/    # dependency check, doctor, pre-commit hook + secrets guard (check-secrets.py), PR review
 ├── images/     # icons used in Proxmox notes
@@ -81,13 +82,13 @@ just deploy            # infra → stacks
 | `just deploy` | Full deploy: VMs and Docker host, then the compose stacks. |
 | `just deploy-infra` / `just deploy-vms` | Infra layer only (everything / only the VMs). |
 | `just deploy-ha-config` | Push the managed Home Assistant `configuration.yaml` (validated, rolled back on failure, restarts the core). |
-| `just deploy-stacks [adguard\|tailscale\|duplicati\|glances\|homepage\|caddy]` | Stacks layer only (or a single stack). |
+| `just deploy-stacks [adguard\|tailscale\|duplicati\|glances\|homepage\|atuin\|caddy]` | Stacks layer only (or a single stack). |
 | `just update` / `update-guests` / `update-proxmox` | OS updates. |
 | `just start` / `just stop` | Power the VMs on / off. |
 | `just destroy` / `just destroy-infra` | Tear everything down / only the VMs. |
 | `just secrets-edit\|view\|encrypt\|decrypt [hosts\|stacks]` | Manage the encrypted files. |
 | `just trust-ca` | Trust Caddy's root CA on this machine (system + browsers); also runs in `just init` / `just deploy`. |
-| `just urls` | Print the HTTPS URLs of the **enabled** services (Proxmox, AdGuard, Duplicati, Glances, Homepage, Home Assistant). |
+| `just urls` | Print the HTTPS URLs of the **enabled** services (Proxmox, AdGuard, Duplicati, Glances, Homepage, Atuin, Home Assistant). |
 | `just doctor` | Health check, incl. a Services Deep Dive (flag vs. actual state per docker service, VM/host services). |
 | `just plugin on\|off` | Toggle the aesthetic output plugin (off for debugging). |
 

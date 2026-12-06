@@ -14,6 +14,7 @@ tailscale_enabled: true
 duplicati_enabled: false   # Phase 1: nothing worth backing up yet — enable before Phase 2 (PostgreSQL)
 glances_enabled: true
 homepage_enabled: true
+atuin_enabled: true
 caddy_enabled: true
 
 # Image versions (tracked by Renovate — see renovate.json)
@@ -22,6 +23,7 @@ tailscale_image_version: "v1.104.7"
 duplicati_image_version: "2.4.1"
 glances_image_version: "4.5.10-full"
 homepage_image_version: "v2.9.1"
+atuin_image_version: "18.26.0"
 caddy_image_version: "2.11.9"
 
 docker_timezone: "America/Recife"
@@ -51,6 +53,10 @@ duplicati_ui_port: 8200
 # Glances (bound to 127.0.0.1; reached through Caddy)
 glances_ui_port: 61208
 glances_container_port: 61208   # port inside the container (Homepage reaches it over glances_default)
+
+# Atuin sync server (bound to 127.0.0.1; reached through Caddy)
+atuin_ui_port: 8888
+atuin_open_registration: false   # registration closed after the first account; set true temporarily to add another client user
 
 # Homepage (bound to 127.0.0.1; reached through Caddy). 3000 is taken by AdGuard.
 homepage_ui_port: 3001
@@ -99,6 +105,10 @@ docker_stacks:
       - { src: settings.yaml.j2, dest: config/settings.yaml }
       - { src: widgets.yaml.j2, dest: config/widgets.yaml }
       - { src: docker.yaml.j2, dest: config/docker.yaml }
+  - name: atuin
+    enabled: "{{ atuin_enabled }}"
+    data_dirs: [config]
+    data_owner: "1000"   # the image runs as uid/gid 1000
   - name: caddy
     enabled: "{{ caddy_enabled }}"
     data_dirs: [conf, data, config]

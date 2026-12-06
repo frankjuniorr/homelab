@@ -1,0 +1,25 @@
+# Atuin sync server — self-hosted shell-history sync (end-to-end encrypted by the client; the server only stores ciphertext).
+# SQLite database in ./config (no Postgres needed). Listens on 127.0.0.1:{{ atuin_ui_port }}, exposed to the LAN only through
+# Caddy (https://atuin.{{ homelab_domain }}) — Atuin sends the account password to the server, so keep TLS in front of it.
+#
+# Registration: `atuin_open_registration` (stacks.yml). Keep it true only until the clients have registered, then set it to
+# false and re-run `just deploy-stacks atuin` so nobody else on the network can create accounts.
+# Client: `sync_address = "https://atuin.{{ homelab_domain }}"` in ~/.config/atuin/config.toml, then `atuin register` / `atuin login`.
+# Back up the client key (`atuin key`) — without it the synced history cannot be decrypted.
+services:
+  atuin:
+    image: ghcr.io/atuinsh/atuin:{{ atuin_image_version }}
+    container_name: atuin
+    command: start
+    environment:
+      ATUIN_HOST: "0.0.0.0"
+      ATUIN_PORT: "8888"
+      ATUIN_OPEN_REGISTRATION: "{{ atuin_open_registration | bool | lower }}"
+      ATUIN_DB_URI: "sqlite:///config/atuin.db"
+      RUST_LOG: info,atuin_server=debug
+      TZ: {{ docker_timezone }}
+    volumes:
+      - ./config:/config
+    ports:
+      - "127.0.0.1:{{ atuin_ui_port }}:8888"
+    restart: unless-stopped

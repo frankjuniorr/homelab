@@ -43,6 +43,14 @@
       "depNameTemplate": "ghcr.io/gethomepage/homepage"
     },
     {
+      "description": "Atuin sync server Docker image version",
+      "customType": "regex",
+      "managerFilePatterns": ["/^stacks/group_vars/all/stacks\\.yml$/"],
+      "matchStrings": ["atuin_image_version:\\s*\"(?<currentValue>[\\d.]+)\""],
+      "datasourceTemplate": "docker",
+      "depNameTemplate": "ghcr.io/atuinsh/atuin"
+    },
+    {
       "description": "Caddy Docker image version",
       "customType": "regex",
       "managerFilePatterns": ["/^stacks/group_vars/all/stacks\\.yml$/"],

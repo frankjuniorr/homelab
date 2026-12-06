@@ -29,6 +29,8 @@
     path: "{{ docker_stacks_root }}/{{ stack.name }}/{{ item }}"
     state: directory
     mode: "0755"
+    owner: "{{ stack.data_owner | default(omit) }}"
+    group: "{{ stack.data_owner | default(omit) }}"
   loop: "{{ [''] + (stack.data_dirs | default([])) }}"
   loop_control:
     label: "{{ stack.name }}/{{ item }}"

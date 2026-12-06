@@ -38,6 +38,13 @@ homepage.{{ homelab_domain }} {
 }
 {% endif %}
 
+{% if atuin_enabled | bool %}
+atuin.{{ homelab_domain }} {
+	tls internal
+	reverse_proxy 127.0.0.1:{{ atuin_ui_port }}
+}
+{% endif %}
+
 ha.{{ homelab_domain }} {
 	tls internal
 	reverse_proxy {{ haos_ip }}:{{ haos_ui_port }}

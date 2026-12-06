@@ -122,6 +122,7 @@ DOCKER_SERVICES=(
   "duplicati|duplicati|Encrypted off-site backup"
   "glances|glances|Host & container monitor"
   "homepage|homepage|Start page / shortcuts"
+  "atuin|atuin|Shell history sync server"
   "caddy|caddy|TLS reverse proxy"
 )
 
