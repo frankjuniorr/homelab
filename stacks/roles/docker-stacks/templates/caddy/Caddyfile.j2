@@ -24,6 +24,13 @@ duplicati.{{ homelab_domain }} {
 }
 {% endif %}
 
+{% if glances_enabled | bool %}
+glances.{{ homelab_domain }} {
+	tls internal
+	reverse_proxy 127.0.0.1:{{ glances_ui_port }}
+}
+{% endif %}
+
 ha.{{ homelab_domain }} {
 	tls internal
 	reverse_proxy {{ haos_ip }}:{{ haos_ui_port }}

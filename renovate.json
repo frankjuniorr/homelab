@@ -27,6 +27,14 @@
       "depNameTemplate": "lscr.io/linuxserver/duplicati"
     },
     {
+      "description": "Glances Docker image version",
+      "customType": "regex",
+      "managerFilePatterns": ["/^stacks/group_vars/all/stacks\\.yml$/"],
+      "matchStrings": ["glances_image_version:\\s*\"(?<currentValue>[\\d.]+-full)\""],
+      "datasourceTemplate": "docker",
+      "depNameTemplate": "nicolargo/glances"
+    },
+    {
       "description": "Caddy Docker image version",
       "customType": "regex",
       "managerFilePatterns": ["/^stacks/group_vars/all/stacks\\.yml$/"],

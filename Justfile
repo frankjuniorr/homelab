@@ -64,7 +64,7 @@ deploy-ha-config:
 deploy-vms:
     cd infra && {{ansible_cmd}} main.yaml --tags "vms"
 
-# Camada stacks: AdGuard → Tailscale → Duplicati → Caddy na netuno
+# Camada stacks: AdGuard → Tailscale → Duplicati → Glances → Caddy na netuno
 # Exemplos: just deploy-stacks | just deploy-stacks adguard | just deploy-stacks duplicati
 deploy-stacks tag="docker-stacks":
     cd stacks && {{ansible_cmd}} main.yaml --tags "{{tag}}"
@@ -166,6 +166,7 @@ urls:
     printf "%-16s %s\n" "Proxmox"        "https://proxmox.$domain"
     enabled adguard   && printf "%-16s %s\n" "AdGuard Home"   "https://adguard.$domain"
     enabled duplicati && printf "%-16s %s\n" "Duplicati"      "https://duplicati.$domain"
+    enabled glances   && printf "%-16s %s\n" "Glances"        "https://glances.$domain"
     printf "%-16s %s\n" "Home Assistant" "https://ha.$domain"
 
 # TUI interativa para revisar/aprovar/mergear PRs (requer gum)

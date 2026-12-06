@@ -8,11 +8,11 @@ just deploy-stacks → stacks/main.yaml → role docker-stacks → SSH → /opt/
 
 ## Feature flags (enable/disable a service)
 
-`stacks/group_vars/all/stacks.yml` has one boolean per docker service: `adguard_enabled`, `tailscale_enabled`, `duplicati_enabled`, `caddy_enabled`. It is the global switch: when `false` the stack is still rendered, but its container is stopped (never started), its Caddy route is omitted from the `Caddyfile`, it is dropped from `just urls`, and `just doctor` reports it as disabled. To flip: edit the flag, then `just deploy-stacks` (Caddy needs the re-render). New docker services must add their `<name>_enabled` flag, the `enabled:` entry in `docker_stacks`, and `{% if <name>_enabled | bool %}` around their Caddy block and `just urls` line.
+`stacks/group_vars/all/stacks.yml` has one boolean per docker service: `adguard_enabled`, `tailscale_enabled`, `duplicati_enabled`, `glances_enabled`, `caddy_enabled`. It is the global switch: when `false` the stack is still rendered, but its container is stopped (never started), its Caddy route is omitted from the `Caddyfile`, it is dropped from `just urls`, and `just doctor` reports it as disabled. To flip: edit the flag, then `just deploy-stacks` (Caddy needs the re-render). New docker services must add their `<name>_enabled` flag, the `enabled:` entry in `docker_stacks`, and `{% if <name>_enabled | bool %}` around their Caddy block and `just urls` line.
 
 ## Layout
 
-- `main.yaml` — one `docker-stacks` role run per stack (`stack_name`), tags `docker-stacks` + the stack name. Order: adguard → tailscale → duplicati → caddy.
+- `main.yaml` — one `docker-stacks` role run per stack (`stack_name`), tags `docker-stacks` + the stack name. Order: adguard → tailscale → duplicati → glances → caddy.
 - `group_vars/all/stacks.yml` — source of truth: `docker_stacks` list (dirs, required vars, env, seed templates), pinned image versions (Renovate-tracked), `haos_ip` (derived from `shared/hosts.yaml`).
 - `group_vars/all/vars.yml` — domain (`homelab_domain`, internal; there is no public domain).
 - `group_vars/all/vault.yml` — encrypted stack secrets.
@@ -25,7 +25,8 @@ just deploy-stacks → stacks/main.yaml → role docker-stacks → SSH → /opt/
 |---|---|
 | `adguard` | Host network, DNS on 53, UI on 3000. Seed `AdGuardHome.yaml` (admin + rewrite `*.<domain>` → `netuno_ip`, where Caddy answers) is written once; afterwards the UI owns it. |
 | `tailscale` | Subnet Router `homelab-router` advertising `192.168.1.0/24`, tag `tag:homelab`. Requires `vault_tailscale_authkey` (the play asserts it is non-empty). |
-| `caddy` | Reverse proxy, host network, 80/443. `https://{proxmox,adguard,ha}.<domain>` (routes for disabled services are omitted by the Caddyfile template) with certificates from Caddy's **internal CA** (`tls internal`). The `Caddyfile` is a `managed_templates` entry (re-rendered every run; Caddy restarts on change). `data/` holds the CA root key — it is covered by the Duplicati backup. |
+| `caddy` | Reverse proxy, host network, 80/443. `https://{proxmox,adguard,glances,ha}.<domain>` (routes for disabled services are omitted by the Caddyfile template) with certificates from Caddy's **internal CA** (`tls internal`). The `Caddyfile` is a `managed_templates` entry (re-rendered every run; Caddy restarts on change). `data/` holds the CA root key — it is covered by the Duplicati backup. |
+| `glances` | Quick host/container monitor (web UI, `-w`). Image `nicolargo/glances:<ver>-full`; `pid: host`, Docker socket `:ro`; port bound to `127.0.0.1:61208` and exposed only via Caddy (`https://glances.<domain>`). No auth by default — keep it LAN-only. No vault secrets. |
 | `duplicati` | **Disabled for now** (`duplicati_enabled: false`; see Feature flags — enable it before Phase 2). UI on 8200; `/opt/stacks` mounted read-only as source. Does NOT take consistent DB dumps — dump databases to a folder it reads (Phase 2). |
 
 ## Vault keys (`stacks/group_vars/all/vault.yml`)

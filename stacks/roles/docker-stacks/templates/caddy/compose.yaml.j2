@@ -1,7 +1,7 @@
 # Caddy — reverse proxy with TLS for every homelab service (https://<service>.{{ homelab_domain }}).
 # Certificates come from Caddy's INTERNAL CA (`tls internal`): no public domain needed, but the root
 # certificate must be trusted once per client device (see the manual steps in stacks/CLAUDE.md).
-# Host networking: reaches AdGuard (:{{ adguard_ui_port }}) and Duplicati (:{{ duplicati_ui_port }}) on 127.0.0.1
+# Host networking: reaches AdGuard (:{{ adguard_ui_port }}) Duplicati (:{{ duplicati_ui_port }}) and Glances (:{{ glances_ui_port }}) on 127.0.0.1
 # and binds 80/443 directly on netuno.
 services:
   caddy:

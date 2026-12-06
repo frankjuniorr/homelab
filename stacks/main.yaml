@@ -29,5 +29,10 @@
 
     - role: docker-stacks
       vars:
+        stack_name: glances
+      tags: [docker-stacks, glances]
+
+    - role: docker-stacks
+      vars:
         stack_name: caddy
       tags: [docker-stacks, caddy]

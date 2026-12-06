@@ -12,12 +12,14 @@
 adguard_enabled: true
 tailscale_enabled: true
 duplicati_enabled: false   # Phase 1: nothing worth backing up yet — enable before Phase 2 (PostgreSQL)
+glances_enabled: true
 caddy_enabled: true
 
 # Image versions (tracked by Renovate — see renovate.json)
 adguard_image_version: "v0.107.80"
 tailscale_image_version: "v1.104.7"
 duplicati_image_version: "2.4.1"
+glances_image_version: "4.5.10-full"
 caddy_image_version: "2.11.9"
 
 docker_timezone: "America/Recife"
@@ -39,6 +41,9 @@ tailscale_tag: "tag:homelab"
 
 # Duplicati
 duplicati_ui_port: 8200
+
+# Glances (bound to 127.0.0.1; reached through Caddy)
+glances_ui_port: 61208
 
 # Caddy (reverse proxy + TLS) — upstream ports are the *_ui_port vars above; Proxmox :8006 is fixed in the Caddyfile
 # HA 2026.11+ serves the UI on :80; :8123 only 307-redirects to http://<host>/ (proxying it makes a redirect loop)
@@ -65,6 +70,8 @@ docker_stacks:
     env:
       DUPLICATI_UI_PASSWORD: "{{ vault_duplicati_ui_password }}"
       SETTINGS_ENCRYPTION_KEY: "{{ vault_duplicati_settings_key }}"
+  - name: glances
+    enabled: "{{ glances_enabled }}"
   - name: caddy
     enabled: "{{ caddy_enabled }}"
     data_dirs: [conf, data, config]

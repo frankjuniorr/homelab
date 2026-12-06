@@ -120,6 +120,7 @@ DOCKER_SERVICES=(
   "adguard|adguardhome|DNS + ad-blocking"
   "tailscale|tailscale|Subnet router (remote access)"
   "duplicati|duplicati|Encrypted off-site backup"
+  "glances|glances|Host & container monitor"
   "caddy|caddy|TLS reverse proxy"
 )
 

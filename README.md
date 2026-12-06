@@ -21,7 +21,7 @@ This monorepo replaces the former `homelab-iac` and `homelab-deploys` repositori
 
 | Guest | What runs | Layer |
 |---|---|---|
-| **`netuno`** (VM, `192.168.1.51`) | Docker host: **AdGuard Home** (DNS), **Tailscale** (subnet router for remote access, works behind CGNAT), **Duplicati** (encrypted off-site backup), **Caddy** (reverse proxy: `https://<service>.<domain>` with TLS from its internal CA) | `infra/` creates the VM, `stacks/` deploys the services |
+| **`netuno`** (VM, `192.168.1.51`) | Docker host: **AdGuard Home** (DNS), **Tailscale** (subnet router for remote access, works behind CGNAT), **Duplicati** (encrypted off-site backup), **Glances** (quick host/container monitor at `https://glances.<domain>`), **Caddy** (reverse proxy: `https://<service>.<domain>` with TLS from its internal CA) | `infra/` creates the VM, `stacks/` deploys the services |
 | **`terra`** (VM, `192.168.1.54`) | **Home Assistant OS** | `infra/` |
 
 Each docker service has a feature flag (`<name>_enabled` in `stacks/group_vars/all/stacks.yml`; Duplicati is currently **disabled** until Phase 2). Backups: Duplicati for the stack data + a weekly Proxmox `vzdump` of both VMs.
@@ -35,7 +35,7 @@ Kubernetes and the remaining phases (PostgreSQL/Garage consolidation, user apps,
 ```
 homelab/
 ├── infra/      # Ansible: Proxmox template, VMs (netuno, terra), vzdump job, Docker install, local SSH
-├── stacks/     # Ansible + compose: AdGuard, Tailscale, Duplicati, Caddy on netuno
+├── stacks/     # Ansible + compose: AdGuard, Tailscale, Duplicati, Glances, Caddy on netuno
 ├── shared/     # single inventory (Ansible-Vault encrypted) + sample + callback plugin
 ├── scripts/    # dependency check, doctor, pre-commit hook, PR review
 ├── images/     # icons used in Proxmox notes
@@ -75,13 +75,13 @@ just deploy            # infra → stacks
 | `just deploy` | Full deploy: VMs and Docker host, then the compose stacks. |
 | `just deploy-infra` / `just deploy-vms` | Infra layer only (everything / only the VMs). |
 | `just deploy-ha-config` | Push the managed Home Assistant `configuration.yaml` (validated, rolled back on failure, restarts the core). |
-| `just deploy-stacks [adguard\|tailscale\|duplicati\|caddy]` | Stacks layer only (or a single stack). |
+| `just deploy-stacks [adguard\|tailscale\|duplicati\|glances\|caddy]` | Stacks layer only (or a single stack). |
 | `just update` / `update-guests` / `update-proxmox` | OS updates. |
 | `just start` / `just stop` | Power the VMs on / off. |
 | `just destroy` / `just destroy-infra` | Tear everything down / only the VMs. |
 | `just secrets-edit\|view\|encrypt\|decrypt [hosts\|stacks]` | Manage the encrypted files. |
 | `just trust-ca` | Trust Caddy's root CA on this machine (system + browsers); also runs in `just init` / `just deploy`. |
-| `just urls` | Print the HTTPS URLs of the **enabled** services (Proxmox, AdGuard, Duplicati, Home Assistant). |
+| `just urls` | Print the HTTPS URLs of the **enabled** services (Proxmox, AdGuard, Duplicati, Glances, Home Assistant). |
 | `just doctor` | Health check, incl. a Services Deep Dive (flag vs. actual state per docker service, VM/host services). |
 | `just plugin on\|off` | Toggle the aesthetic output plugin (off for debugging). |
 
