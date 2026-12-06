@@ -121,6 +121,7 @@ DOCKER_SERVICES=(
   "tailscale|tailscale|Subnet router (remote access)"
   "duplicati|duplicati|Encrypted off-site backup"
   "glances|glances|Host & container monitor"
+  "homepage|homepage|Start page / shortcuts"
   "caddy|caddy|TLS reverse proxy"
 )
 

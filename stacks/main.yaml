@@ -34,5 +34,10 @@
 
     - role: docker-stacks
       vars:
+        stack_name: homepage
+      tags: [docker-stacks, homepage]
+
+    - role: docker-stacks
+      vars:
         stack_name: caddy
       tags: [docker-stacks, caddy]

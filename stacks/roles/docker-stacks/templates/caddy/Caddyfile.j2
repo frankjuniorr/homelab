@@ -31,6 +31,13 @@ glances.{{ homelab_domain }} {
 }
 {% endif %}
 
+{% if homepage_enabled | bool %}
+homepage.{{ homelab_domain }} {
+	tls internal
+	reverse_proxy 127.0.0.1:{{ homepage_ui_port }}
+}
+{% endif %}
+
 ha.{{ homelab_domain }} {
 	tls internal
 	reverse_proxy {{ haos_ip }}:{{ haos_ui_port }}

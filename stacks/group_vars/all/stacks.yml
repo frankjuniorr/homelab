@@ -13,6 +13,7 @@ adguard_enabled: true
 tailscale_enabled: true
 duplicati_enabled: false   # Phase 1: nothing worth backing up yet — enable before Phase 2 (PostgreSQL)
 glances_enabled: true
+homepage_enabled: true
 caddy_enabled: true
 
 # Image versions (tracked by Renovate — see renovate.json)
@@ -20,6 +21,7 @@ adguard_image_version: "v0.107.80"
 tailscale_image_version: "v1.104.7"
 duplicati_image_version: "2.4.1"
 glances_image_version: "4.5.10-full"
+homepage_image_version: "v2.9.1"
 caddy_image_version: "2.11.9"
 
 docker_timezone: "America/Recife"
@@ -44,6 +46,10 @@ duplicati_ui_port: 8200
 
 # Glances (bound to 127.0.0.1; reached through Caddy)
 glances_ui_port: 61208
+
+# Homepage (bound to 127.0.0.1; reached through Caddy). 3000 is taken by AdGuard.
+homepage_ui_port: 3001
+router_ip: "192.168.8.1"   # LAN router, shortcut only
 
 # Caddy (reverse proxy + TLS) — upstream ports are the *_ui_port vars above; Proxmox :8006 is fixed in the Caddyfile
 # HA 2026.11+ serves the UI on :80; :8123 only 307-redirects to http://<host>/ (proxying it makes a redirect loop)
@@ -72,6 +78,13 @@ docker_stacks:
       SETTINGS_ENCRYPTION_KEY: "{{ vault_duplicati_settings_key }}"
   - name: glances
     enabled: "{{ glances_enabled }}"
+  - name: homepage
+    enabled: "{{ homepage_enabled }}"
+    data_dirs: [config]
+    required_vars: [vault_homepage_vps_links]
+    managed_templates:   # re-rendered on every run; the container restarts when they change
+      - { src: services.yaml.j2, dest: config/services.yaml }
+      - { src: settings.yaml.j2, dest: config/settings.yaml }
   - name: caddy
     enabled: "{{ caddy_enabled }}"
     data_dirs: [conf, data, config]

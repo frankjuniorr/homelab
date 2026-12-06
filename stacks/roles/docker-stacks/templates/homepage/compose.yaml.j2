@@ -1,0 +1,16 @@
+# Homepage — start page with shortcuts to the homelab, the router and the Hostinger VPS services.
+# Web UI on 127.0.0.1:{{ homepage_ui_port }}, exposed to the LAN only through Caddy (https://homepage.{{ homelab_domain }}).
+# Config (services/settings) is rendered by Ansible into ./config on every deploy — edit the templates, not the files.
+# HOMEPAGE_ALLOWED_HOSTS is mandatory: Homepage rejects requests whose Host header is not listed.
+services:
+  homepage:
+    image: ghcr.io/gethomepage/homepage:{{ homepage_image_version }}
+    container_name: homepage
+    environment:
+      HOMEPAGE_ALLOWED_HOSTS: homepage.{{ homelab_domain }}
+      TZ: {{ docker_timezone }}
+    volumes:
+      - ./config:/app/config
+    ports:
+      - "127.0.0.1:{{ homepage_ui_port }}:3000"
+    restart: unless-stopped

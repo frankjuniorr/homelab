@@ -1,0 +1,42 @@
+# Managed by Ansible (stacks/roles/docker-stacks/templates/homepage/services.yaml.j2) — do not edit on the host.
+# Links of services behind a disabled feature flag (<name>_enabled) are omitted.
+- Homelab:
+    - Proxmox:
+        href: https://proxmox.{{ homelab_domain }}
+        description: Hypervisor
+        icon: proxmox
+    - Home Assistant:
+        href: https://ha.{{ homelab_domain }}
+        description: Home automation
+        icon: home-assistant
+{% if adguard_enabled | bool %}
+    - AdGuard Home:
+        href: https://adguard.{{ homelab_domain }}
+        description: DNS & ad blocking
+        icon: adguard-home
+{% endif %}
+{% if glances_enabled | bool %}
+    - Glances:
+        href: https://glances.{{ homelab_domain }}
+        description: Host & container monitor
+        icon: glances
+{% endif %}
+{% if duplicati_enabled | bool %}
+    - Duplicati:
+        href: https://duplicati.{{ homelab_domain }}
+        description: Off-site backup
+        icon: duplicati
+{% endif %}
+
+- Rede:
+    - Router:
+        href: http://{{ router_ip }}
+        description: Home router
+        icon: mdi-router-wireless
+
+- Hostinger VPS:
+{% for link in vault_homepage_vps_links %}
+    - {{ link.name | to_json }}:
+        href: {{ link.href | to_json }}
+        icon: {{ link.icon | to_json }}
+{% endfor %}
