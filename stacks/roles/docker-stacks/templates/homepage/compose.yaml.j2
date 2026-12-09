@@ -27,16 +27,28 @@ services:
       - /var/run/docker.sock:/var/run/docker.sock:ro
     ports:
       - "127.0.0.1:{{ homepage_ui_port }}:3000"
-{% if glances_enabled | bool %}
+{% if glances_enabled | bool or duplicati_enabled | bool %}
     networks:
       - default
+{% if glances_enabled | bool %}
       - glances
 {% endif %}
+{% if duplicati_enabled | bool %}
+      - duplicati   # status check of http://duplicati:8200 (the duplicati stack is deployed first)
+{% endif %}
+{% endif %}
     restart: unless-stopped
-{% if glances_enabled | bool %}
+{% if glances_enabled | bool or duplicati_enabled | bool %}
 
 networks:
+{% if glances_enabled | bool %}
   glances:
     name: glances_default
     external: true
+{% endif %}
+{% if duplicati_enabled | bool %}
+  duplicati:
+    name: duplicati_default
+    external: true
+{% endif %}
 {% endif %}

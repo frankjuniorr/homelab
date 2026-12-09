@@ -11,7 +11,7 @@
 # After flipping a flag, re-run `just deploy-stacks` (Caddy needs it to re-render its routes).
 adguard_enabled: true
 tailscale_enabled: true
-duplicati_enabled: false   # Phase 1: nothing worth backing up yet — enable before Phase 2 (PostgreSQL)
+duplicati_enabled: true
 glances_enabled: true
 homepage_enabled: true
 atuin_enabled: true
@@ -47,7 +47,7 @@ tailscale_hostname: homelab-router
 tailscale_advertise_routes: "192.168.1.0/24"
 tailscale_tag: "tag:homelab"
 
-# Duplicati
+# Duplicati (bound to 127.0.0.1; reached through Caddy; Homepage reaches it over duplicati_default)
 duplicati_ui_port: 8200
 
 # Glances (bound to 127.0.0.1; reached through Caddy)

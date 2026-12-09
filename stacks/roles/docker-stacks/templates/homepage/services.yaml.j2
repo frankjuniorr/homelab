@@ -65,6 +65,7 @@
         icon: duplicati
         server: local
         container: duplicati
+        siteMonitor: http://duplicati:8200   # over duplicati_default
 {% endif %}
 {% if caddy_enabled | bool %}
     - Caddy:

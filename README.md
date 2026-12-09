@@ -29,7 +29,7 @@ This monorepo replaces the former `homelab-iac` and `homelab-deploys` repositori
 | **Glances** | Quick host/container monitor |
 | **Atuin** | Self-hosted shell-history sync server (end-to-end encrypted, SQLite) |
 | **Homepage** | Start page with shortcuts to the homelab, the router and the VPS services |
-| **Duplicati** | Encrypted off-site backup (currently disabled) |
+| **Duplicati** | Encrypted, versioned off-site backup of the stack data (Google Drive) |
 
 Each docker service has a feature flag (`<name>_enabled` in `stacks/group_vars/all/stacks.yml`; Duplicati is currently **disabled** until Phase 2). Backups: Duplicati for the stack data + a weekly Proxmox `vzdump` of both VMs.
 
@@ -101,7 +101,7 @@ just deploy            # infra → stacks
 4. Trust the Caddy root CA: automatic on the control machine (`just trust-ca`); on other devices (phone etc.) install `/opt/stacks/caddy/data/caddy/pki/authorities/local/root.crt` from netuno, otherwise browsers warn.
 5. Home Assistant reverse-proxy trust for Caddy (`configuration.yaml` + `.storage/http`) is applied automatically by `just deploy-infra` / `just deploy-ha-config`.
 6. AdGuard UI → DNS rewrites: `*.<domain>` → `192.168.1.51` (only needed if AdGuard was deployed before Caddy; the seed is written once).
-7. Duplicati (disabled for now — set `duplicati_enabled: true`, `just deploy-stacks`): UI at `https://duplicati.<domain>`, create the Google Drive job and run a restore test.
+7. Duplicati: UI at `https://duplicati.<domain>` — create the Google Drive job by hand following the runbook in `stacks/CLAUDE.md` ("Duplicati job runbook"), then run a real restore test.
 
 ---
 
