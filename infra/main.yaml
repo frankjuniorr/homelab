@@ -15,9 +15,9 @@
         - vms
 
 ##############################################
-# Weekly vzdump of the VMs (netuno, terra)
+# Daily vzdump of the VMs (netuno, terra)
 ##############################################
-- name: "Schedule weekly vzdump of the VMs"
+- name: "Schedule daily vzdump of the VMs"
   hosts: proxmox_nodes
   become: true
   gather_facts: false

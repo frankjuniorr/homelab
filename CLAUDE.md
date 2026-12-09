@@ -15,7 +15,7 @@ Proxmox VMs   docker-compose on netuno
 
 | Directory | Role | Details |
 |---|---|---|
-| `infra/` | Proxmox layer: cloud-init template, VMs `netuno` (Docker host) and `terra` (Home Assistant OS, incl. its apps), weekly `vzdump`, Docker install, local SSH/`/etc/hosts`, local Samba mount of HA | `infra/CLAUDE.md` |
+| `infra/` | Proxmox layer: cloud-init template, VMs `netuno` (Docker host) and `terra` (Home Assistant OS, incl. its apps), daily `vzdump`, Docker install, local SSH/`/etc/hosts`, local Samba mount of HA | `infra/CLAUDE.md` |
 | `stacks/` | Workload layer: compose stacks on `netuno` — AdGuard, Tailscale, Duplicati, Glances (monitor), Homepage (start page), Atuin (history sync), Caddy (TLS reverse proxy) | `stacks/CLAUDE.md` |
 | `shared/` | Single inventory `hosts.yaml` (Ansible-Vault encrypted) + `hosts.sample.yaml` + the `beautiful_output` callback plugin | below |
 | `scripts/` | `check_dependencies.sh`, `doctor.sh`, `pre-commit.sh`, `pr-review.sh`, icon tools | |
@@ -38,7 +38,7 @@ just init              # Hook + dependency check + Galaxy collections + local SS
 
 # Deploy
 just deploy            # infra → stacks
-just deploy-infra      # VMs, vzdump job, Docker on netuno (template 900 is deleted at the end)
+just deploy-infra      # VMs, daily vzdump job, Docker on netuno (template 900 is deleted at the end)
 just deploy-ha-config   # push the managed Home Assistant configuration.yaml (validate, rollback, restart core)
 just deploy-ha-addons # install/configure/start the HA apps in `haos_addons` (File editor, Samba, Terminal & SSH); also in deploy-infra
 just mount-ha          # mount the HA Samba share `config` at ~/mnt/haos (CIFS + fstab automount, needs sudo)

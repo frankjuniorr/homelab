@@ -41,7 +41,7 @@ Kubernetes and the remaining phases (PostgreSQL/Garage consolidation, user apps,
 
 ```
 homelab/
-├── infra/      # Ansible: Proxmox template, VMs (netuno, terra), vzdump job, Docker install, local SSH
+├── infra/      # Ansible: Proxmox template, VMs (netuno, terra), daily vzdump job, Docker install, local SSH
 ├── stacks/     # Ansible + compose: AdGuard, Tailscale, Duplicati, Glances, Homepage, Atuin, Caddy on netuno
 ├── shared/     # single inventory (Ansible-Vault encrypted) + sample + callback plugin
 ├── scripts/    # dependency check, doctor, pre-commit hook + secrets guard (check-secrets.py), PR review

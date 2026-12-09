@@ -10,7 +10,7 @@
     vzdump_vmids: "{{ groups['vms_all'] | map('extract', hostvars, 'proxmox_vm_id') | map('string') | sort | join(',') }}"
     vzdump_job_exists: "{{ (vzdump_jobs.stdout | from_json | selectattr('id', 'equalto', vzdump_job_id) | list | length) > 0 }}"
 
-- name: "Create the weekly vzdump job"
+- name: "Create the vzdump job"
   ansible.builtin.command: >-
     pvesh create /cluster/backup
     --id {{ vzdump_job_id }}
@@ -25,7 +25,7 @@
   when: not vzdump_job_exists
   changed_when: true
 
-- name: "Update the weekly vzdump job"
+- name: "Update the vzdump job"
   ansible.builtin.command: >-
     pvesh set /cluster/backup/{{ vzdump_job_id }}
     --vmid {{ vzdump_vmids }}

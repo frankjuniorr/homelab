@@ -1,8 +1,11 @@
 ---
-# Weekly Proxmox vzdump job covering the VMs (netuno, terra).
+# Daily Proxmox vzdump job covering the VMs (netuno, terra).
+# Backup window: CALM SQLite dump 02:30 → vzdump 03:00 → Duplicati (Google Drive) 04:00.
+# The id keeps its historical name on purpose: the role creates/updates by id, so renaming it would leave
+# the old job behind on Proxmox.
 vzdump_job_id: "homelab-weekly"
 vzdump_storage: "local"            # must have "VZDump backup file" content enabled
-vzdump_schedule: "sun 03:00"
+vzdump_schedule: "*-*-* 03:00"     # Proxmox calendar event: every day at 03:00
 vzdump_mode: "snapshot"
 vzdump_compress: "zstd"
-vzdump_prune_backups: "keep-last=3"
+vzdump_prune_backups: "keep-daily=3"
