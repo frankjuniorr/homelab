@@ -1,6 +1,6 @@
 ---
 ##############################################################
-# Phase 1 — docker-compose stacks on the Docker VM (netuno)
+# Phase 1 (+ early start of the user-apps phase: calm) — docker-compose stacks on the Docker VM (netuno)
 # Secrets (vault_*) live in vault.yml — add them with: just secrets-edit
 ##############################################################
 
@@ -15,6 +15,7 @@ duplicati_enabled: true
 glances_enabled: true
 homepage_enabled: true
 atuin_enabled: true
+calm_enabled: true   # user app (early start of the user-apps phase)
 caddy_enabled: true
 
 # Image versions (tracked by Renovate — see renovate.json)
@@ -25,6 +26,8 @@ glances_image_version: "4.5.10-full"
 homepage_image_version: "v2.9.1"
 atuin_image_version: "18.26.0"
 caddy_image_version: "2.11.9"
+calm_image_version: "0.1.0"          # shared by ghcr.io/frankjuniorr/calm-api and calm-web
+calm_sqlite_image_version: "3.54.1"  # keinos/sqlite3 — daily consistent dump sidecar
 
 docker_timezone: "America/Recife"
 
@@ -57,6 +60,11 @@ glances_container_port: 61208   # port inside the container (Homepage reaches it
 # Atuin sync server (bound to 127.0.0.1; reached through Caddy)
 atuin_ui_port: 8888
 atuin_open_registration: false   # registration closed after the first account; set true temporarily to add another client user
+
+# CALM — collections catalog (user app). web bound to 127.0.0.1; reached through Caddy. The api has no published port.
+calm_ui_port: 8090
+calm_dump_time: "0230"   # HHMM local time of the daily consistent SQLite dump (vzdump 03:00, Duplicati 04:00)
+calm_dump_keep: 7        # number of daily dumps kept in /opt/stacks/calm/backup
 
 # Homepage (bound to 127.0.0.1; reached through Caddy). 3000 is taken by AdGuard.
 homepage_ui_port: 3001
@@ -110,6 +118,13 @@ docker_stacks:
     enabled: "{{ atuin_enabled }}"
     data_dirs: [config]
     data_owner: "1000"   # the image runs as uid/gid 1000
+  - name: calm
+    enabled: "{{ calm_enabled }}"
+    data_dirs: [data, backup]
+    data_owner: "10001"   # calm-api (and the dump sidecar) run as uid/gid 10001
+    env:   # optional integrations — empty unless set in the vault
+      CALM_DISCOGS_TOKEN: "{{ vault_calm_discogs_token | default('') }}"
+      CALM_APIFY_TOKEN: "{{ vault_calm_apify_token | default('') }}"
   - name: caddy
     enabled: "{{ caddy_enabled }}"
     data_dirs: [conf, data, config]

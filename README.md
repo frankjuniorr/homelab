@@ -17,7 +17,7 @@
 
 This monorepo replaces the former `homelab-iac` and `homelab-deploys` repositories (now archived).
 
-### Current scope (Phase 1 — Foundation)
+### Current scope (Phase 1 — Foundation + early start of the user-apps phase)
 
 | Service | Description |
 |---|---|
@@ -30,10 +30,11 @@ This monorepo replaces the former `homelab-iac` and `homelab-deploys` repositori
 | **Atuin** | Self-hosted shell-history sync server (end-to-end encrypted, SQLite) |
 | **Homepage** | Start page with shortcuts to the homelab, the router and the VPS services |
 | **Duplicati** | Encrypted, versioned off-site backup of the stack data (Google Drive) |
+| **CALM** | Collections catalog — first user app (api + web + daily consistent SQLite dump) |
 
-Each docker service has a feature flag (`<name>_enabled` in `stacks/group_vars/all/stacks.yml`; Duplicati is currently **disabled** until Phase 2). Backups: Duplicati for the stack data + a weekly Proxmox `vzdump` of both VMs.
+Each docker service has a feature flag (`<name>_enabled` in `stacks/group_vars/all/stacks.yml`). Backups, in daily order: CALM SQLite dump (02:30) → Proxmox `vzdump` of both VMs (03:00, keeps 3 daily) → Duplicati job to Google Drive (04:00, created in the UI).
 
-Kubernetes and the remaining phases (PostgreSQL/Garage consolidation, user apps, media/cloud, GitOps, monitoring) are **roadmap only**: they come back to the code one phase at a time (Kubernetes would live in a future `k8s/` directory).
+The **user-apps phase has started early** with CALM; more user apps will follow as compose stacks. Kubernetes and the remaining phases (PostgreSQL/Garage consolidation, media/cloud, GitOps, monitoring) are **roadmap only**: they come back to the code one phase at a time (Kubernetes would live in a future `k8s/` directory).
 
 ---
 
@@ -42,7 +43,7 @@ Kubernetes and the remaining phases (PostgreSQL/Garage consolidation, user apps,
 ```
 homelab/
 ├── infra/      # Ansible: Proxmox template, VMs (netuno, terra), daily vzdump job, Docker install, local SSH
-├── stacks/     # Ansible + compose: AdGuard, Tailscale, Duplicati, Glances, Homepage, Atuin, Caddy on netuno
+├── stacks/     # Ansible + compose: AdGuard, Tailscale, Duplicati, Glances, Homepage, Atuin, CALM, Caddy on netuno
 ├── shared/     # single inventory (Ansible-Vault encrypted) + sample + callback plugin
 ├── scripts/    # dependency check, doctor, pre-commit hook + secrets guard (check-secrets.py), PR review
 ├── images/     # icons used in Proxmox notes
@@ -70,7 +71,7 @@ homelab/
 just init-hosts        # copy shared/hosts.sample.yaml → shared/hosts.yaml and fill it in
 just secrets-keygen    # create the vault password (~/.config/homelab-iac/.vault_pass)
 just secrets-edit      # fill in / edit the encrypted inventory
-just secrets-edit stacks   # stack secrets (AdGuard hash, Tailscale auth key, Duplicati)
+just secrets-edit stacks   # stack secrets (AdGuard hash, Tailscale auth key, Duplicati, optional CALM tokens)
 just init              # hook, dependency check, Galaxy collections, local SSH + /etc/hosts
 just deploy            # infra → stacks
 ```
@@ -84,13 +85,13 @@ just deploy            # infra → stacks
 | `just deploy-ha-config` | Push the managed Home Assistant `configuration.yaml` (validated, rolled back on failure, restarts the core). |
 | `just deploy-ha-addons` | Install/configure/start the declared Home Assistant apps (File editor, Samba share, Terminal & SSH); also part of `just deploy-infra`. |
 | `just mount-ha` | Mount the Home Assistant Samba share (`config`) at `~/mnt/haos` (CIFS + fstab automount; needs sudo). |
-| `just deploy-stacks [adguard\|tailscale\|duplicati\|glances\|homepage\|atuin\|caddy]` | Stacks layer only (or a single stack). |
+| `just deploy-stacks [adguard\|tailscale\|duplicati\|glances\|homepage\|atuin\|calm\|caddy]` | Stacks layer only (or a single stack). |
 | `just update` / `update-guests` / `update-proxmox` | OS updates. |
 | `just start` / `just stop` | Power the VMs on / off. |
 | `just destroy` / `just destroy-infra` | Tear everything down / only the VMs. |
 | `just secrets-edit\|view\|encrypt\|decrypt [hosts\|stacks]` | Manage the encrypted files. |
 | `just trust-ca` | Trust Caddy's root CA on this machine (system + browsers); also runs in `just init` / `just deploy`. |
-| `just urls` | Print the HTTPS URLs of the **enabled** services (Proxmox, AdGuard, Duplicati, Glances, Homepage, Atuin, Home Assistant). |
+| `just urls` | Print the HTTPS URLs of the **enabled** services (Proxmox, AdGuard, Duplicati, Glances, Homepage, Atuin, CALM, Home Assistant). |
 | `just doctor` | Health check, incl. a Services Deep Dive (flag vs. actual state per docker service, VM/host services). |
 | `just plugin on\|off` | Toggle the aesthetic output plugin (off for debugging). |
 

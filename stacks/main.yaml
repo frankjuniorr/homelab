@@ -42,6 +42,12 @@
         stack_name: atuin
       tags: [docker-stacks, atuin]
 
+    # User app (early start of the user-apps phase). After homepage: calm-web joins homepage_default.
+    - role: docker-stacks
+      vars:
+        stack_name: calm
+      tags: [docker-stacks, calm]
+
     - role: docker-stacks
       vars:
         stack_name: caddy

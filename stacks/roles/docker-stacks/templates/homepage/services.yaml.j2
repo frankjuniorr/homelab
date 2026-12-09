@@ -67,6 +67,15 @@
         container: duplicati
         siteMonitor: http://duplicati:8200   # over duplicati_default
 {% endif %}
+{% if calm_enabled | bool %}
+    - CALM:
+        href: https://calm.{{ homelab_domain }}
+        description: Collections catalog
+        icon: https://calm.{{ homelab_domain }}/favicon.svg   # CALM logo, served by the app itself
+        server: local
+        container: calm-web
+        siteMonitor: http://calm-web:8080   # calm-web joins homepage_default
+{% endif %}
 {% if caddy_enabled | bool %}
     - Caddy:
         description: Reverse proxy (TLS)

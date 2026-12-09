@@ -52,3 +52,5 @@ networks:
     external: true
 {% endif %}
 {% endif %}
+# CALM works the other way round: calm-web joins THIS stack's network (homepage_default), because the calm stack
+# may not be deployed yet and a missing external network would break this stack.

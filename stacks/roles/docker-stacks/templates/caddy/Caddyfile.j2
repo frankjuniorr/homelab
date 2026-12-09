@@ -45,6 +45,16 @@ atuin.{{ homelab_domain }} {
 }
 {% endif %}
 
+{% if calm_enabled | bool %}
+calm.{{ homelab_domain }} {
+	tls internal
+	request_body {
+		max_size 64MB   # CALM media uploads
+	}
+	reverse_proxy 127.0.0.1:{{ calm_ui_port }}
+}
+{% endif %}
+
 ha.{{ homelab_domain }} {
 	tls internal
 	reverse_proxy {{ haos_ip }}:{{ haos_ui_port }}

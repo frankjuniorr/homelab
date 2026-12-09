@@ -1,0 +1,90 @@
+# CALM — collections catalog (user app; early start of the user-apps phase).
+#   api    ghcr.io/frankjuniorr/calm-api — :8080, uid 10001, SQLite at /data/calm.db + /data/media. Reachable only on the
+#          internal network (alias `api`, no published port); a separate `egress` network gives it outbound internet
+#          (metadata lookups, caching remote images) without sharing a network with web. Healthcheck built into the image.
+#   web    ghcr.io/frankjuniorr/calm-web — unprivileged nginx on :8080 that proxies /api to http://api:8080. Bound to
+#          127.0.0.1:{{ calm_ui_port }} and exposed to the LAN only through Caddy (https://calm.{{ homelab_domain }}, uploads up to 64 MB).
+#   dump   daily CONSISTENT copy of the live WAL database (`sqlite3 .backup`) at {{ calm_dump_time[:2] }}:{{ calm_dump_time[2:] }} into ./backup,
+#          keeping the last {{ calm_dump_keep }}. Duplicati backs up ./backup (primary) and also the live
+#          calm.db / -wal / -shm as a fallback only; `just doctor` alerts when the newest dump is > 26 h old.
+#          Idempotent across restarts: it only dumps when today's file is missing and it is past the dump time.
+# Optional integrations (CALM_DISCOGS_TOKEN, CALM_APIFY_TOKEN) come from .env (vault, empty by default).
+services:
+  api:
+    image: ghcr.io/frankjuniorr/calm-api:{{ calm_image_version }}
+    container_name: calm-api
+    environment:
+      TZ: {{ docker_timezone }}
+      CALM_DISCOGS_TOKEN: ${CALM_DISCOGS_TOKEN}
+      CALM_APIFY_TOKEN: ${CALM_APIFY_TOKEN}
+    volumes:
+      - ./data:/data
+    networks:
+      internal:
+        aliases: [api]
+      egress: {}   # outbound only (Discogs/Apify lookups, caching remote cover images); no published port
+    security_opt:
+      - no-new-privileges:true
+    restart: unless-stopped
+
+  web:
+    image: ghcr.io/frankjuniorr/calm-web:{{ calm_image_version }}
+    container_name: calm-web
+    environment:
+      TZ: {{ docker_timezone }}
+    depends_on:
+      api:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:{{ calm_ui_port }}:8080"
+    networks:
+      - internal
+      - default
+{% if homepage_enabled | bool %}
+      - homepage   # lets the Homepage card status-check http://calm-web:8080
+{% endif %}
+    security_opt:
+      - no-new-privileges:true
+    restart: unless-stopped
+
+  dump:
+    image: keinos/sqlite3:{{ calm_sqlite_image_version }}
+    container_name: calm-dump
+    user: "10001:10001"
+    entrypoint: ["/sbin/tini", "-g", "--", "/bin/sh", "-c"]
+    command:
+      - |
+        while :; do
+          today=$$(date +%Y%m%d)
+          out=/backup/calm-$$today.db
+          if [ "1$$(date +%H%M)" -ge 1{{ calm_dump_time }} ] && [ ! -f "$$out" ] && [ -f /data/calm.db ]; then
+            if sqlite3 /data/calm.db ".backup '$$out.tmp'" && mv "$$out.tmp" "$$out"; then
+              echo "$$(date -Iseconds) dump ok: $$out"
+              ls -1t /backup/calm-*.db | tail -n +{{ calm_dump_keep | int + 1 }} | xargs -r rm -f
+            else
+              echo "$$(date -Iseconds) dump FAILED" >&2
+              rm -f "$$out.tmp"
+            fi
+          fi
+          sleep 60
+        done
+    environment:
+      TZ: {{ docker_timezone }}
+    volumes:
+      - ./data:/data          # read-write: reading a WAL database needs the -shm file
+      - ./backup:/backup
+      - /usr/share/zoneinfo:/usr/share/zoneinfo:ro   # the image has no tzdata; TZ needs it
+    network_mode: none
+    security_opt:
+      - no-new-privileges:true
+    restart: unless-stopped
+
+networks:
+  internal:
+    internal: true
+  egress: {}
+{% if homepage_enabled | bool %}
+  homepage:
+    name: homepage_default
+    external: true
+{% endif %}

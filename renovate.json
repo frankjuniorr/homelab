@@ -57,6 +57,22 @@
       "matchStrings": ["caddy_image_version:\\s*\"(?<currentValue>[\\d.]+)\""],
       "datasourceTemplate": "docker",
       "depNameTemplate": "caddy"
+    },
+    {
+      "description": "CALM Docker image version (calm-api and calm-web are released together by the same CI and share calm_image_version; calm-api is tracked)",
+      "customType": "regex",
+      "managerFilePatterns": ["/^stacks/group_vars/all/stacks\\.yml$/"],
+      "matchStrings": ["calm_image_version:\\s*\"(?<currentValue>[\\d.]+)\""],
+      "datasourceTemplate": "docker",
+      "depNameTemplate": "ghcr.io/frankjuniorr/calm-api"
+    },
+    {
+      "description": "SQLite image used by the CALM daily dump sidecar",
+      "customType": "regex",
+      "managerFilePatterns": ["/^stacks/group_vars/all/stacks\\.yml$/"],
+      "matchStrings": ["calm_sqlite_image_version:\\s*\"(?<currentValue>[\\d.]+)\""],
+      "datasourceTemplate": "docker",
+      "depNameTemplate": "keinos/sqlite3"
     }
   ]
 }

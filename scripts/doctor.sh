@@ -123,6 +123,9 @@ DOCKER_SERVICES=(
   "glances|glances|Host & container monitor"
   "homepage|homepage|Start page / shortcuts"
   "atuin|atuin|Shell history sync server"
+  "calm|calm-web|CALM collections catalog (web)"
+  "calm|calm-api|CALM collections catalog (api)"
+  "calm|calm-dump|CALM daily SQLite dump"
   "caddy|caddy|TLS reverse proxy"
 )
 
@@ -142,6 +145,35 @@ for entry in "${DOCKER_SERVICES[@]}"; do
   rows+="$name,$desc,$flag,${result//,/;}\n"
 done
 echo -e "$rows" | sed '/^$/d' | gum table $TABLE_STYLE --print --columns "Service,Role,Flag,Status"
+
+# Backup freshness: Duplicati only copies what the dump sidecars write, so a silently failing dump
+# would leave the off-site backup without a fresh database. Alert when the newest dump is too old.
+DUMP_MAX_AGE_HOURS=26   # daily dump at 02:30 + slack
+subheader "💾 Database dumps (VM netuno)"
+dump_rows=""
+if flag_enabled calm; then
+  if $DOCKER_OK; then
+    # "<epoch> <file>" of the newest dump; sudo because /opt/stacks/calm/backup belongs to uid 10001
+    newest=$(ssh -q docker "sudo -n find /opt/stacks/calm/backup -maxdepth 1 -name 'calm-*.db' -printf '%T@ %f\n' 2>/dev/null | sort -n | tail -1")
+    if [[ -z "$newest" ]]; then
+      dump_state="🔴 no dump found (check: docker logs calm-dump)"
+    else
+      age_h=$(( ($(date +%s) - ${newest%%.*}) / 3600 ))
+      file=${newest#* }
+      if (( age_h <= DUMP_MAX_AGE_HOURS )); then
+        dump_state="🟢 $file (${age_h}h ago)"
+      else
+        dump_state="🔴 stale: $file (${age_h}h ago > ${DUMP_MAX_AGE_HOURS}h) — check: docker logs calm-dump"
+      fi
+    fi
+  else
+    dump_state="❓ netuno unreachable"
+  fi
+  dump_rows+="calm,/opt/stacks/calm/backup,${dump_state//,/;}\n"
+else
+  dump_rows+="calm,/opt/stacks/calm/backup,⚪ disabled\n"
+fi
+echo -e "$dump_rows" | sed '/^$/d' | gum table $TABLE_STYLE --print --columns "Stack,Dump dir,Newest dump"
 
 # Services living in their own VM / on the hypervisor (not docker, no feature flag)
 subheader "🖥️ VM & host services"
