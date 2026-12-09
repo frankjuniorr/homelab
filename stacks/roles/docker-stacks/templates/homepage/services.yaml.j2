@@ -88,6 +88,18 @@
         icon: mdi-router-wireless
         siteMonitor: http://{{ router_ip }}     # status dot + response time
 
+- Homelab localhost - {{ homepage_localhost_name }}:
+    # Services running only on the control machine (homelab-local-no-git, behind Nginx Proxy Manager).
+    # *.localhost resolves in the browser of that machine; no status dot — Homepage on netuno cannot reach them.
+    - Duplicati:
+        href: http://duplicati.localhost
+        description: Local backup
+        icon: duplicati
+    - Nginx Proxy Manager:
+        href: http://npm.localhost
+        description: Local reverse proxy
+        icon: nginx-proxy-manager
+
 - Hostinger VPS:
 {% for link in vault_homepage_vps_links %}
     - {{ link.name | to_json }}:

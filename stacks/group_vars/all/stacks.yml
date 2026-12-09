@@ -61,6 +61,7 @@ atuin_open_registration: false   # registration closed after the first account; 
 # Homepage (bound to 127.0.0.1; reached through Caddy). 3000 is taken by AdGuard.
 homepage_ui_port: 3001
 router_ip: "192.168.1.1"   # LAN router, shortcut only
+homepage_localhost_name: omarchy   # hostname of the control machine (Homepage section "Homelab localhost - <name>")
 homepage_weather_label: Recife   # weather widget (city level)
 homepage_weather_latitude: -8.05
 homepage_weather_longitude: -34.88

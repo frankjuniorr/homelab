@@ -8,3 +8,22 @@ haos_image_dir: "/var/lib/vz/images"
 # Static IP for HAOS (the address itself comes from the inventory: haos.ansible_host)
 haos_ip_prefix: 24
 haos_ready_retries: 80   # x 15 s: the Supervisor needs a few minutes on the first boot
+
+# Home Assistant apps (formerly "add-ons") reconciled by tasks/4e-haos-addons.yml.
+# Real slugs checked on the VM (`ha apps` is the current CLI name, `ha addons` still works as an alias).
+# Per item: slug, options and network (only the keys listed are enforced), boot (default auto), start (default true).
+# The Samba login is the same as Home Assistant's (kept in the encrypted inventory); SSH uses key auth only.
+haos_addons:
+  - slug: core_configurator          # File editor
+    options: {}
+  - slug: core_samba                 # Samba share (exposes config, backup, media, share, ssl, ...)
+    options:
+      username: "{{ hostvars[haos_host].vault_haos_samba_username }}"
+      password: "{{ hostvars[haos_host].vault_haos_samba_password }}"
+  - slug: core_ssh                   # Terminal & SSH
+    options:
+      authorized_keys:
+        - "{{ lookup('ansible.builtin.file', ssh_public_key_file) | trim }}"
+      password: ""
+    network:
+      22/tcp: 22                     # the app ships with the port disabled

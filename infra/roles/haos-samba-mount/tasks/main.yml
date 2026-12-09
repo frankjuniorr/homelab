@@ -1,0 +1,42 @@
+---
+# Runs on localhost. Only the package, fstab and mount steps need root (become).
+- name: "Ensure cifs-utils is installed"
+  community.general.pacman:
+    name: cifs-utils
+    state: present
+  become: true
+
+- name: "Ensure the credentials directory exists"
+  ansible.builtin.file:
+    path: "{{ haos_samba_cred_file | dirname }}"
+    state: directory
+    mode: "0700"
+
+- name: "Write the Samba credentials file (outside the repo, 0600)"
+  ansible.builtin.copy:
+    dest: "{{ haos_samba_cred_file }}"
+    content: |
+      username={{ hostvars['haos'].vault_haos_samba_username }}
+      password={{ hostvars['haos'].vault_haos_samba_password }}
+    mode: "0600"
+  no_log: true
+
+- name: "Ensure the mount point exists"
+  ansible.builtin.file:
+    path: "{{ haos_mount_point }}"
+    state: directory
+    mode: "0755"
+
+- name: "Add the fstab entry and mount the share"
+  ansible.posix.mount:
+    path: "{{ haos_mount_point }}"
+    src: "//{{ haos_samba_host }}/{{ haos_samba_share }}"
+    fstype: cifs
+    opts: "{{ haos_mount_options | replace('\n', '') | replace(' ', '') }}"
+    state: mounted
+  become: true
+
+- name: "Check that the share is readable"
+  ansible.builtin.command: "ls {{ haos_mount_point }}"
+  register: haos_mount_ls
+  changed_when: false

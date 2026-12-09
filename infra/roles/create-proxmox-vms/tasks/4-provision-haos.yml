@@ -89,3 +89,18 @@
     loop_var: haos_host
   tags:
     - haos-config
+
+# Declarative Home Assistant apps (File editor, Samba, Terminal & SSH): installed, configured and started.
+# Part of `proxmox-init`/`vms` (so `just deploy-infra` runs it after 4c/4d) and runnable alone with `haos-addons`.
+- name: "Reconcile the Home Assistant apps"
+  ansible.builtin.include_tasks:
+    file: 4e-haos-addons.yml
+    apply:
+      tags: [haos-addons, proxmox-init, vms]
+  loop: "{{ groups['haos_hosts'] | default([]) }}"
+  loop_control:
+    loop_var: haos_host
+  tags:
+    - haos-addons
+    - proxmox-init
+    - vms

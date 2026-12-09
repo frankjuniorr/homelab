@@ -15,7 +15,7 @@ Proxmox VMs   docker-compose on netuno
 
 | Directory | Role | Details |
 |---|---|---|
-| `infra/` | Proxmox layer: cloud-init template, VMs `netuno` (Docker host) and `terra` (Home Assistant OS), weekly `vzdump`, Docker install, local SSH/`/etc/hosts` | `infra/CLAUDE.md` |
+| `infra/` | Proxmox layer: cloud-init template, VMs `netuno` (Docker host) and `terra` (Home Assistant OS, incl. its apps), weekly `vzdump`, Docker install, local SSH/`/etc/hosts`, local Samba mount of HA | `infra/CLAUDE.md` |
 | `stacks/` | Workload layer: compose stacks on `netuno` — AdGuard, Tailscale, Duplicati, Glances (monitor), Homepage (start page), Atuin (history sync), Caddy (TLS reverse proxy) | `stacks/CLAUDE.md` |
 | `shared/` | Single inventory `hosts.yaml` (Ansible-Vault encrypted) + `hosts.sample.yaml` + the `beautiful_output` callback plugin | below |
 | `scripts/` | `check_dependencies.sh`, `doctor.sh`, `pre-commit.sh`, `pr-review.sh`, icon tools | |
@@ -40,6 +40,8 @@ just init              # Hook + dependency check + Galaxy collections + local SS
 just deploy            # infra → stacks
 just deploy-infra      # VMs, vzdump job, Docker on netuno (template 900 is deleted at the end)
 just deploy-ha-config   # push the managed Home Assistant configuration.yaml (validate, rollback, restart core)
+just deploy-ha-addons # install/configure/start the HA apps in `haos_addons` (File editor, Samba, Terminal & SSH); also in deploy-infra
+just mount-ha          # mount the HA Samba share `config` at ~/mnt/haos (CIFS + fstab automount, needs sudo)
 just deploy-stacks     # AdGuard → Tailscale → Duplicati → Glances → Homepage → Atuin → Caddy   (just deploy-stacks adguard | tailscale | duplicati | glances | homepage | atuin | caddy)
 
 # Operate
@@ -72,7 +74,7 @@ Inventory keys are role names (`docker`, `haos`); the planet goes in `proxmox_vm
 ## Ansible Conventions
 
 - Task names: double quotes, English. Inventory: YAML only. Prefer native modules over `shell`/`command`. Roles must be idempotent. `gather_facts: false` by default.
-- Tags: `proxmox-init`, `deploy-infra`, `vms`, `vzdump`, `docker`, `docker-stacks` (+ stack name), `destroy-infra`, `update-all`, `update-guests`, `update-proxmox`.
+- Tags: `proxmox-init`, `deploy-infra`, `vms`, `vzdump`, `haos-addons`, `haos-mount`, `docker`, `docker-stacks` (+ stack name), `destroy-infra`, `update-all`, `update-guests`, `update-proxmox`.
 - Never run `ansible-playbook` directly unless debugging; use `just`.
 
 ## Secrets Management

@@ -1,0 +1,89 @@
+# One declared app (loop var: haos_addon, with haos_host from the parent). Idempotent: every step checks first.
+- name: "Set the VM id for {{ haos_addon.slug }}"
+  ansible.builtin.set_fact:
+    haos_vmid: "{{ hostvars[haos_host].proxmox_vm_id }}"
+
+- name: "Read {{ haos_addon.slug }}"
+  ansible.builtin.command: >-
+    qm guest exec {{ haos_vmid }} --timeout 60 -- ha apps info {{ haos_addon.slug }} --raw-json
+  register: haos_app_raw
+  changed_when: false
+  no_log: true   # the options of some apps contain passwords
+
+- name: "Install {{ haos_addon.slug }} when missing"
+  ansible.builtin.command: >-
+    qm guest exec {{ haos_vmid }} --timeout 900 -- ha apps install {{ haos_addon.slug }}
+  when: ((haos_app_raw.stdout | from_json)['out-data'] | from_json)['data']['version'] | default(none) is none
+  register: haos_app_install
+  changed_when: true
+  failed_when: >-
+    haos_app_install.rc != 0 or ((haos_app_install.stdout | from_json)['exitcode'] | default(1)) != 0
+
+- name: "Re-read {{ haos_addon.slug }}"
+  ansible.builtin.command: >-
+    qm guest exec {{ haos_vmid }} --timeout 60 -- ha apps info {{ haos_addon.slug }} --raw-json
+  register: haos_app_raw
+  changed_when: false
+  no_log: true
+
+- name: "Compute the desired options and boot mode of {{ haos_addon.slug }}"
+  ansible.builtin.set_fact:
+    haos_app: "{{ ((haos_app_raw.stdout | from_json)['out-data'] | from_json)['data'] }}"
+    haos_app_boot: "{{ haos_addon.boot | default('auto') }}"
+    haos_app_want_start: "{{ haos_addon.start | default(true) }}"
+  no_log: true
+
+- name: "Compare options and boot mode of {{ haos_addon.slug }}"
+  ansible.builtin.set_fact:
+    haos_app_merged: "{{ haos_app.options | combine(haos_addon.options | default({})) }}"
+    haos_app_net: "{{ (haos_app.network | default({}) or {}) | combine(haos_addon.network | default({})) }}"
+    haos_app_drift: >-
+      {{ (haos_app.options | combine(haos_addon.options | default({}))) != haos_app.options
+         or haos_app.boot != haos_app_boot
+         or (haos_app.network | default({}) or {}) != ((haos_app.network | default({}) or {}) | combine(haos_addon.network | default({}))) }}
+  no_log: true
+
+- name: "Write options and boot mode of {{ haos_addon.slug }}"
+  ansible.builtin.command:
+    argv:
+      - qm
+      - guest
+      - exec
+      - "{{ haos_vmid }}"
+      - --timeout
+      - "60"
+      - --
+      - docker
+      - exec
+      - hassio_cli
+      - sh
+      - -c
+      - >-
+        echo {{ {'options': haos_app_merged, 'boot': haos_app_boot} | combine({'network': haos_app_net} if haos_addon.network is defined else {}) | to_json | b64encode }} | base64 -d > /tmp/app.json &&
+        curl -s -X POST -H "Authorization: Bearer $SUPERVISOR_TOKEN" -H "Content-Type: application/json"
+        -d @/tmp/app.json http://supervisor/addons/{{ haos_addon.slug }}/options; rm -f /tmp/app.json
+  when: haos_app_drift | bool
+  register: haos_app_write
+  changed_when: true
+  failed_when: >-
+    haos_app_write.rc != 0 or
+    ((haos_app_write.stdout | from_json)['out-data'] | default('{}') | from_json)['result'] | default('error') != 'ok'
+  no_log: true   # the payload carries the app credentials
+
+- name: "Start {{ haos_addon.slug }} when stopped"
+  ansible.builtin.command: >-
+    qm guest exec {{ haos_vmid }} --timeout 300 -- ha apps start {{ haos_addon.slug }}
+  when: haos_app_want_start | bool and haos_app.state != 'started'
+  register: haos_app_start
+  changed_when: true
+  failed_when: >-
+    haos_app_start.rc != 0 or ((haos_app_start.stdout | from_json)['exitcode'] | default(1)) != 0
+
+- name: "Restart {{ haos_addon.slug }} to apply the new options"
+  ansible.builtin.command: >-
+    qm guest exec {{ haos_vmid }} --timeout 300 -- ha apps restart {{ haos_addon.slug }}
+  when: haos_app_drift | bool and haos_app_want_start | bool and haos_app.state == 'started'
+  register: haos_app_restart
+  changed_when: true
+  failed_when: >-
+    haos_app_restart.rc != 0 or ((haos_app_restart.stdout | from_json)['exitcode'] | default(1)) != 0

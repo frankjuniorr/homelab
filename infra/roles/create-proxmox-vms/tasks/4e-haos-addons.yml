@@ -1,0 +1,23 @@
+# Included once per host of the `haos_hosts` group (loop var: haos_host).
+# Declarative Home Assistant apps (formerly "add-ons"): `haos_addons` in defaults/main.yml.
+# Per item: install when missing, write options + boot mode only when they differ, start when stopped.
+# Lifecycle goes through the `ha apps` CLI; options/boot go through the Supervisor REST API (this CLI has no
+# `options`/`boot` subcommand), called from inside the `hassio_cli` container, which already holds SUPERVISOR_TOKEN.
+- name: "Wait for the guest agent and the Supervisor API on {{ hostvars[haos_host].proxmox_vm_name }}"
+  ansible.builtin.command: >-
+    qm guest exec {{ hostvars[haos_host].proxmox_vm_id }} --timeout 30 -- ha supervisor info --raw-json
+  register: haos_sup_info
+  until: >-
+    haos_sup_info.rc == 0 and
+    ((haos_sup_info.stdout | from_json)['exitcode'] | default(1)) == 0 and
+    ((haos_sup_info.stdout | from_json)['out-data'] | from_json)['result'] == 'ok'
+  retries: "{{ haos_ready_retries }}"
+  delay: 15
+  changed_when: false
+
+- name: "Reconcile the declared Home Assistant apps"
+  ansible.builtin.include_tasks: 4e-haos-addon-item.yml
+  loop: "{{ haos_addons }}"
+  loop_control:
+    loop_var: haos_addon
+    label: "{{ haos_addon.slug }}"

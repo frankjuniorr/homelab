@@ -51,7 +51,7 @@ trust-ca:
 # Deploy completo: infra (VMs no Proxmox) → stacks (docker-compose na netuno)
 deploy: deploy-infra deploy-stacks trust-ca
 
-# Camada infra: imagem/template cloud-init, VMs (netuno, terra), job de vzdump e Docker na netuno
+# Camada infra: imagem/template cloud-init, VMs (netuno, terra), apps do HA, job de vzdump e Docker na netuno
 deploy-infra: secrets-encrypt init
     cd infra && {{ansible_cmd}} main.yaml --tags "proxmox-init,deploy-infra"
     cd infra && {{ansible_cmd}} main.yaml --tags "post-deploy"
@@ -59,6 +59,14 @@ deploy-infra: secrets-encrypt init
 # Empurra só o configuration.yaml gerenciado para o Home Assistant (valida; reverte se falhar; reinicia o core)
 deploy-ha-config:
     cd infra && {{ansible_cmd}} main.yaml --tags "haos-config"
+
+# Instala/configura/inicia os apps do Home Assistant declarados em haos_addons (File editor, Samba, Terminal & SSH)
+deploy-ha-addons:
+    cd infra && {{ansible_cmd}} main.yaml --tags "haos-addons"
+
+# Monta o compartilhamento Samba do Home Assistant em ~/mnt/haos (CIFS + fstab/automount); pede a senha do sudo
+mount-ha:
+    cd infra && {{ansible_cmd}} mount-ha.yaml --ask-become-pass
 
 # Apenas as VMs (netuno/Docker e terra/Home Assistant OS)
 deploy-vms:

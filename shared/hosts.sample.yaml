@@ -67,6 +67,10 @@ all:
       proxmox_vm_disk_size: "32G"
       proxmox_vm_tags: "homeassistant,haos"
 
+      # Samba app login (same login as Home Assistant); also used by `just mount-ha`
+      vault_haos_samba_username: ""
+      vault_haos_samba_password: ""
+
 
 #####################################################################
 #  Hosts Groups

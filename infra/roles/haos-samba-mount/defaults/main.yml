@@ -1,0 +1,13 @@
+---
+# Local CIFS mount of the Home Assistant Samba share (app core_samba, see create-proxmox-vms/tasks/4e-*).
+haos_samba_host: "{{ hostvars['haos'].ansible_host }}"
+haos_samba_share: config                      # shares exposed by the app: config, backup, media, share, ssl, ...
+haos_mount_point: "{{ lookup('ansible.builtin.env', 'HOME') }}/mnt/haos"
+# Credentials live outside the repo (0600); they are rendered from the encrypted inventory.
+haos_samba_cred_file: "{{ lookup('ansible.builtin.env', 'HOME') }}/.config/homelab-iac/haos-samba.cred"
+# nofail + x-systemd.automount: the boot never waits for terra; the share mounts on first access
+# and is released after the idle timeout.
+haos_mount_options: >-
+  credentials={{ haos_samba_cred_file }},uid={{ ansible_facts['user_uid'] }},gid={{ ansible_facts['user_gid'] }},
+  file_mode=0644,dir_mode=0755,iocharset=utf8,vers=3.0,
+  _netdev,nofail,x-systemd.automount,x-systemd.idle-timeout=60,x-systemd.mount-timeout=10
