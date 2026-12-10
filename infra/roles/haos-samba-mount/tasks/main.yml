@@ -16,8 +16,8 @@
   ansible.builtin.copy:
     dest: "{{ haos_samba_cred_file }}"
     content: |
-      username={{ hostvars['haos'].vault_haos_samba_username }}
-      password={{ hostvars['haos'].vault_haos_samba_password }}
+      username={{ hostvars['terra'].vault_haos_samba_username }}
+      password={{ hostvars['terra'].vault_haos_samba_password }}
     mode: "0600"
   no_log: true
 

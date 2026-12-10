@@ -58,8 +58,8 @@ just plugin off        # disable the aesthetic output plugin to see raw Ansible 
 
 ## Shared inventory (`shared/hosts.yaml`)
 
-- Hosts: `proxmox`, `docker` (VM `netuno`, `192.168.1.51`), `haos` (VM `terra`, `192.168.1.54`). Groups: `proxmox_nodes`, `docker_hosts`, `haos_hosts`, `ubuntu_vms`, `vms_all`.
-- **Single source of truth for IPs/VM sizing.** The stacks read it (e.g. `haos_ip` is derived from `hostvars['haos'].ansible_host`).
+- Hosts: `proxmox`, `netuno` (Docker VM), `terra` (Home Assistant OS VM); IPs live in the inventory. Groups: `proxmox_nodes`, `docker_hosts`, `haos_hosts`, `ubuntu_vms`, `vms_all`.
+- **Single source of truth for IPs/VM sizing.** The stacks read it (e.g. `haos_ip` is derived from `hostvars['terra'].ansible_host`).
 - Always encrypted in Git. `shared/hosts.sample.yaml` mirrors the structure with empty values — keep them in sync.
 
 ## Naming Conventions
@@ -69,7 +69,7 @@ just plugin off        # disable the aesthetic output plugin to see raw Ansible 
 | VMs / future LXC | Solar-system planets (Portuguese): `netuno` (Docker VM), `terra` (Home Assistant). Free: `mercurio`, `venus`, `marte`, `jupiter`, `saturno`, `urano` |
 | K8s nodes (future) | masters: major Hindu gods (Indra, Brahma, Varuna); workers: minor gods (Ganesha, Lakshmi, Krishna) |
 
-Inventory keys are role names (`docker`, `haos`); the planet goes in `proxmox_vm_name`. Never name the Docker VM's Linux user `docker` (clashes with the `docker` group).
+VM inventory keys (and SSH aliases) are their planet names (`netuno`, `terra`), matching `proxmox_vm_name`; the role stays in the group names (`docker_hosts`, `haos_hosts`). Never name the Docker VM's Linux user `docker` (clashes with the `docker` group).
 
 ## Ansible Conventions
 

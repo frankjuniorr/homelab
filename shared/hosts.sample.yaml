@@ -41,7 +41,7 @@ all:
 
     ############# VM: Docker host (netuno) - AdGuard, Tailscale, Duplicati via docker-compose
     # ansible_user must NOT be "docker" (it would clash with the docker group)
-    docker:
+    netuno:
       ansible_host: ""            # e.g. 192.168.1.51 (the IP the LAN will use as DNS)
       ansible_user: ""
       root_password: ""           # must be equal to vm_user_passwd (used by ssh_copy_key)
@@ -56,7 +56,7 @@ all:
       proxmox_vm_tags: "docker,compose"
 
     ############# VM: Home Assistant OS (terra) - boots from the official HAOS image, no cloud-init
-    haos:
+    terra:
       ansible_host: ""            # HAOS uses DHCP: reserve this IP in the router
       ansible_user: "root"
 
@@ -85,12 +85,12 @@ all:
     # Docker host (netuno)
     docker_hosts:
       hosts:
-        docker:
+        netuno:
 
     # Home Assistant OS VM (terra)
     haos_hosts:
       hosts:
-        haos:
+        terra:
 
     # Ubuntu VMs (cloned from the cloud-init template)
     ubuntu_vms:

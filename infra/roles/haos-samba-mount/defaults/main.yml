@@ -1,6 +1,6 @@
 ---
 # Local CIFS mount of the Home Assistant Samba share (app core_samba, see create-proxmox-vms/tasks/4e-*).
-haos_samba_host: "{{ hostvars['haos'].ansible_host }}"
+haos_samba_host: "{{ hostvars['terra'].ansible_host }}"
 haos_samba_share: config                      # shares exposed by the app: config, backup, media, share, ssl, ...
 haos_mount_point: "{{ lookup('ansible.builtin.env', 'HOME') }}/mnt/haos"
 # Credentials live outside the repo (0600); they are rendered from the encrypted inventory.

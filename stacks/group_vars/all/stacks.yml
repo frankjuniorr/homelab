@@ -37,13 +37,13 @@ adguard_admin_user: admin
 adguard_upstream_dns:
   - https://dns.cloudflare.com/dns-query
   - https://dns.google/dns-query
-netuno_ip: "{{ hostvars['docker'].ansible_host }}"   # *.<domain> resolves here (Caddy runs on netuno)
+netuno_ip: "{{ hostvars['netuno'].ansible_host }}"   # *.<domain> resolves here (Caddy runs on netuno)
 proxmox_ip: "{{ hostvars['proxmox'].ansible_host }}"
 homepage_proxmox_token_id: "homepage@pve!homepage"   # created by infra/roles/proxmox-api-token
 # Token secret: written on the control machine by the infra layer at the first deploy; the vault copy is a fallback.
 homepage_proxmox_token_secret: "{{ lookup('ansible.builtin.file', lookup('ansible.builtin.env', 'HOME') ~ '/.config/homelab-iac/homepage_proxmox_token', errors='ignore') | default(vault_homepage_proxmox_token_secret | default(''), true) }}"
 proxmox_node_name: hyperspace01   # node name shown in the Proxmox UI (Homepage widget)
-haos_ip: "{{ hostvars['haos'].ansible_host }}"   # single source of truth: shared/hosts.yaml (the infra layer configures this fixed IP inside HAOS)
+haos_ip: "{{ hostvars['terra'].ansible_host }}"   # single source of truth: shared/hosts.yaml (the infra layer configures this fixed IP inside HAOS)
 
 # Tailscale (Subnet Router)
 tailscale_hostname: homelab-router

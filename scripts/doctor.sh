@@ -57,7 +57,7 @@ fi
 
 # --- 2. Guest Services & Reachability ---
 header "🌐 GLOBAL SERVICES STATUS"
-ALL_HOSTS=("root@proxmox" "docker")
+ALL_HOSTS=("root@proxmox" "netuno")
 service_data=""
 for host in "${ALL_HOSTS[@]}"; do
   display_name=$(echo "$host" | sed 's/root@//')
@@ -111,9 +111,9 @@ function http_code() {
 }
 
 DOCKER_OK=false
-check_ssh "docker" && DOCKER_OK=true
+check_ssh "netuno" && DOCKER_OK=true
 DOCKER_PS=""
-$DOCKER_OK && DOCKER_PS=$(ssh -q docker "docker ps -a --format '{{.Names}}|{{.Status}}'" 2>/dev/null)
+$DOCKER_OK && DOCKER_PS=$(ssh -q netuno "docker ps -a --format '{{.Names}}|{{.Status}}'" 2>/dev/null)
 
 # Docker services: "flag-name|container|description"
 DOCKER_SERVICES=(
@@ -154,7 +154,7 @@ dump_rows=""
 if flag_enabled calm; then
   if $DOCKER_OK; then
     # "<epoch> <file>" of the newest dump; sudo because /opt/stacks/calm/backup belongs to uid 10001
-    newest=$(ssh -q docker "sudo -n find /opt/stacks/calm/backup -maxdepth 1 -name 'calm-*.db' -printf '%T@ %f\n' 2>/dev/null | sort -n | tail -1")
+    newest=$(ssh -q netuno "sudo -n find /opt/stacks/calm/backup -maxdepth 1 -name 'calm-*.db' -printf '%T@ %f\n' 2>/dev/null | sort -n | tail -1")
     if [[ -z "$newest" ]]; then
       dump_state="🔴 no dump found (check: docker logs calm-dump)"
     else
@@ -177,7 +177,7 @@ echo -e "$dump_rows" | sed '/^$/d' | gum table $TABLE_STYLE --print --columns "S
 
 # Services living in their own VM / on the hypervisor (not docker, no feature flag)
 subheader "🖥️ VM & host services"
-ha_code=$(http_code "http://haos")
+ha_code=$(http_code "http://terra")
 pve_code=$(http_code "https://proxmox:8006")
 vm_rows=""
 [[ "$pve_code" =~ ^(200|301|302|401)$ ]] && pve="🟢 UI responding ($pve_code)" || pve="🔴 UI not responding ($pve_code)"
@@ -195,7 +195,7 @@ fi
 # --- 6. Local Configuration ---
 header "⚙️ LOCAL CONFIGURATION"
 subheader "📝 /etc/hosts (Nodes)"
-grep -E "proxmox|docker|haos" /etc/hosts | awk '{print $1 "," $2}' | gum table $TABLE_STYLE --print --columns "IP,Hostname"
+grep -E "proxmox|netuno|terra" /etc/hosts | awk '{print $1 "," $2}' | gum table $TABLE_STYLE --print --columns "IP,Hostname"
 
 subheader "🔒 Local SSH Configuration (~/.ssh/config)"
 if [ -f ~/.ssh/config ]; then

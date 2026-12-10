@@ -1,2 +1,2 @@
-nameserver {{ hostvars['docker']['ansible_host'] if inventory_hostname != 'docker' else external_dns_server }}
+nameserver {{ hostvars['netuno']['ansible_host'] if inventory_hostname != 'netuno' else external_dns_server }}
 nameserver {{ external_dns_server }}
