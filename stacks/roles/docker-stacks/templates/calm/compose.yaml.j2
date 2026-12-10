@@ -8,7 +8,7 @@
 #          keeping the last {{ calm_dump_keep }}. Duplicati backs up ./backup (primary) and also the live
 #          calm.db / -wal / -shm as a fallback only; `just doctor` alerts when the newest dump is > 26 h old.
 #          Idempotent across restarts: it only dumps when today's file is missing and it is past the dump time.
-# Optional integrations (CALM_DISCOGS_TOKEN, CALM_APIFY_TOKEN) come from .env (vault, empty by default).
+# Optional integrations (CALM_DISCOGS_TOKEN, CALM_APIFY_TOKEN, CALM_SPOTIFY_CLIENT_ID/_SECRET) come from .env (vault, empty by default).
 services:
   api:
     image: ghcr.io/frankjuniorr/calm-api:{{ calm_image_version }}
@@ -17,12 +17,14 @@ services:
       TZ: {{ docker_timezone }}
       CALM_DISCOGS_TOKEN: ${CALM_DISCOGS_TOKEN}
       CALM_APIFY_TOKEN: ${CALM_APIFY_TOKEN}
+      CALM_SPOTIFY_CLIENT_ID: ${CALM_SPOTIFY_CLIENT_ID}
+      CALM_SPOTIFY_CLIENT_SECRET: ${CALM_SPOTIFY_CLIENT_SECRET}
     volumes:
       - ./data:/data
     networks:
       internal:
         aliases: [api]
-      egress: {}   # outbound only (Discogs/Apify lookups, caching remote cover images); no published port
+      egress: {}   # outbound only (Discogs/Apify/Spotify lookups, caching remote cover images); no published port
     security_opt:
       - no-new-privileges:true
     restart: unless-stopped

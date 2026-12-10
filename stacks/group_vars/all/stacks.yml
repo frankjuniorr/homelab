@@ -26,7 +26,7 @@ glances_image_version: "4.5.10-full"
 homepage_image_version: "v2.9.1"
 atuin_image_version: "18.26.0"
 caddy_image_version: "2.11.9"
-calm_image_version: "0.1.0"          # shared by ghcr.io/frankjuniorr/calm-api and calm-web
+calm_image_version: "0.2.0"          # shared by ghcr.io/frankjuniorr/calm-api and calm-web
 calm_sqlite_image_version: "3.54.1"  # keinos/sqlite3 — daily consistent dump sidecar
 
 docker_timezone: "America/Recife"
@@ -125,6 +125,8 @@ docker_stacks:
     env:   # optional integrations — empty unless set in the vault
       CALM_DISCOGS_TOKEN: "{{ vault_calm_discogs_token | default('') }}"
       CALM_APIFY_TOKEN: "{{ vault_calm_apify_token | default('') }}"
+      CALM_SPOTIFY_CLIENT_ID: "{{ vault_calm_spotify_client_id | default('') }}"
+      CALM_SPOTIFY_CLIENT_SECRET: "{{ vault_calm_spotify_client_secret | default('') }}"
   - name: caddy
     enabled: "{{ caddy_enabled }}"
     data_dirs: [conf, data, config]
