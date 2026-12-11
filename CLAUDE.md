@@ -25,7 +25,7 @@ Always work from the repo root with `just`; each layer's playbooks live in its o
 
 ## Ignored Directories
 
-`backup-no-git/` and `homelab-local-no-git/` are intentionally excluded from Git and from Claude's context. Do not read or modify them. `TODO.md` is a personal, git-ignored scratch file.
+`backup-no-git/` and `homelab-local-no-git/` are intentionally excluded from Git and from Claude's context. Do not read or modify them.
 
 ## Common Commands
 
