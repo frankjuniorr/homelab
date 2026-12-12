@@ -20,7 +20,7 @@ caddy_enabled: true
 
 # Image versions (tracked by Renovate — see renovate.json)
 adguard_image_version: "v0.107.80"
-tailscale_image_version: "v1.104.7"
+tailscale_image_version: "v1.106.5"
 duplicati_image_version: "2.4.1"
 glances_image_version: "4.5.10-full"
 homepage_image_version: "v2.10.0"
