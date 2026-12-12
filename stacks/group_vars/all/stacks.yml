@@ -19,7 +19,7 @@ calm_enabled: true   # user app (early start of the user-apps phase)
 caddy_enabled: true
 
 # Image versions (tracked by Renovate — see renovate.json)
-adguard_image_version: "v0.107.80"
+adguard_image_version: "v1.0.2"
 tailscale_image_version: "v1.104.7"
 duplicati_image_version: "2.4.1"
 glances_image_version: "4.5.10-full"
