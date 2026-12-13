@@ -1,0 +1,15 @@
+# Managed by Ansible (infra/roles/k3s) — manual edits are overwritten.
+{% if k3s_mode == 'server' %}
+write-kubeconfig-mode: "0600"
+secrets-encryption: true
+tls-san:
+  - {{ ansible_host }}
+  - {{ inventory_hostname }}
+disable:
+{% for component in k3s_disabled_components %}
+  - {{ component }}
+{% endfor %}
+{% else %}
+server: https://{{ hostvars[groups['k8s_masters'][0]].ansible_host }}:6443
+token-file: /etc/rancher/k3s/token
+{% endif %}

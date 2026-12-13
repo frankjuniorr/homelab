@@ -146,6 +146,15 @@ for entry in "${DOCKER_SERVICES[@]}"; do
 done
 echo -e "$rows" | sed '/^$/d' | gum table $TABLE_STYLE --print --columns "Service,Role,Flag,Status"
 
+# Kubernetes: asks the control plane, so it works without a local kubeconfig
+subheader "☸️  Kubernetes nodes (K3s)"
+k8s_rows=$(ssh -q indra "sudo -n k3s kubectl get nodes --no-headers 2>/dev/null" | awk '{print $1 "," $2 "," $3 "," $5}')
+if [ -n "$k8s_rows" ]; then
+  echo "$k8s_rows" | gum table $TABLE_STYLE --print --columns "Node,Status,Roles,Version"
+else
+  gum style --foreground "$COLOR_ERROR" "🔴 Cluster unreachable (is indra up and K3s installed?)"
+fi
+
 # Backup freshness: Duplicati only copies what the dump sidecars write, so a silently failing dump
 # would leave the off-site backup without a fresh database. Alert when the newest dump is too old.
 DUMP_MAX_AGE_HOURS=26   # daily dump at 02:30 + slack
