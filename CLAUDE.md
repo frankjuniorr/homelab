@@ -6,7 +6,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 `homelab` is a **monorepo** (public on GitHub) that provisions and runs a personal homelab on **Proxmox**: Ansible creates the VMs, docker-compose stacks run the services. It replaces the former `homelab-iac` and `homelab-deploys` repos (archived).
 
-**Current scope = Phase 1 (Foundation) + the early start of the user-apps phase + the start of the Kubernetes phase** (cluster VMs, K3s, Argo CD and Sealed Secrets so far; no apps on the cluster yet) (first app: CALM; more user apps will come soon, as compose stacks on `netuno`). The other later phases (PostgreSQL/Garage consolidation into compose, media/cloud, Kubernetes + GitOps, monitoring) are re-introduced gradually, **one phase at a time**. Do not add code for phases that are not being implemented.
+**Current scope = Phase 1 (Foundation) + the early start of the user-apps phase + the start of the Kubernetes phase** (cluster VMs, K3s, Argo CD, Sealed Secrets, MetalLB, Envoy Gateway and cert-manager so far; only a test app on the cluster) (first app: CALM; more user apps will come soon, as compose stacks on `netuno`). The other later phases (PostgreSQL/Garage consolidation into compose, media/cloud, Kubernetes + GitOps, monitoring) are re-introduced gradually, **one phase at a time**. Do not add code for phases that are not being implemented.
 
 ```
 infra/    →  stacks/    →  k8s/ (Argo CD, from main)
@@ -41,6 +41,7 @@ just init              # Hook + dependency check + Galaxy collections + local SS
 just deploy            # infra → stacks
 just deploy-infra      # VMs, daily vzdump job, Docker on netuno (template 900 is deleted at the end)
 just deploy-argocd     # one-time bootstrap of Argo CD + root app (kubectl + ~/.kube/homelab.yaml); after that, merge to main to deploy
+just k8s-ca            # create/renew the cluster's intermediate CA (SealedSecret); valid 3 years
 just deploy-k8s        # install/upgrade K3s on the cluster nodes (also part of deploy-infra); kubeconfig in ~/.kube/homelab.yaml
 just deploy-notes      # rewrite the Proxmox Notes of the VMs (also part of deploy-infra)
 just deploy-ha-config   # push the managed Home Assistant configuration.yaml (validate, rollback, restart core)
@@ -120,6 +121,10 @@ The project's reference documentation lives in the Brain vault: `obsidian://open
 **Whenever a commit closes an implementation** (new/changed role, stack, `just` command, inventory/vault key, architecture or convention), **before committing**, delegate to the `brain` agent to review that note and update it so it matches the change. Always do this — don't skip it for "small" changes; if nothing needs updating, the agent must say so explicitly. Mention in the final report what was updated in the note. Never put secrets or real values from the encrypted inventory into the note.
 
 ## Gotchas
+
+- Cluster TLS: cert-manager issues from an intermediate CA signed by Caddy's root (name-constrained to the homelab domain; the root key stays on netuno). Renew with `just k8s-ca` before 3 years. Rebuilding Caddy's CA or the Sealed Secrets key requires running it again.
+- MetalLB range (`k8s/metallb-config`) must stay outside the router's DHCP pool.
+- Gateway API CRDs come from K3s; Argo CD installs only Envoy Gateway's own CRDs.
 
 - `just doctor` needs `gum`. The beautiful_output plugin (needs `watchdog`) can hide error details — `just plugin off` when debugging.
 - `just init` overwrites `/etc/hosts` with `localhost` + the inventory hosts and regenerates `~/.ssh/servers/homelab.conf`; `just destroy` removes the latter.
