@@ -68,6 +68,10 @@ deploy-argocd revision="main":
     KUBECONFIG="$HOME/.kube/homelab.yaml" kubectl -n argocd rollout status deployment/argocd-server --timeout=600s
     sed 's|targetRevision: main|targetRevision: {{revision}}|' k8s/bootstrap/root.yaml | KUBECONFIG="$HOME/.kube/homelab.yaml" kubectl apply -f -
 
+# Cria/renova a CA intermediária do cluster (assinada pela CA do Caddy na netuno) como SealedSecret
+k8s-ca:
+    ./scripts/k8s-intermediate-ca.py
+
 # Atualiza o campo Notes das VMs no Proxmox (não precisa de sudo local)
 deploy-notes: secrets-encrypt
     cd infra && {{ansible_cmd}} main.yaml --tags "notes"
