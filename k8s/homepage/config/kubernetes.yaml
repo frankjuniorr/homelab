@@ -1,0 +1,2 @@
+# In-cluster access with the pod's ServiceAccount (read-only ClusterRole in homepage.yaml).
+mode: cluster

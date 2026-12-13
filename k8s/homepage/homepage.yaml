@@ -1,0 +1,124 @@
+# Homepage (start page). Config: public files in ./config, services.yaml + tokens in the sealed secrets.
+# The config volume is read-only; every file Homepage looks for is provided, so it never needs to write there.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: homepage
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: homepage
+rules:
+  - apiGroups: [""]
+    resources: [namespaces, pods, nodes]
+    verbs: [get, list]
+  - apiGroups: [metrics.k8s.io]
+    resources: [nodes, pods]
+    verbs: [get, list]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: homepage
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: homepage
+subjects:
+  - kind: ServiceAccount
+    name: homepage
+    namespace: homepage
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: homepage
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: homepage
+  template:
+    metadata:
+      labels:
+        app: homepage
+    spec:
+      serviceAccountName: homepage
+      enableServiceLinks: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: homepage
+          image: ghcr.io/gethomepage/homepage:v2.10.0
+          ports:
+            - containerPort: 3000
+          env:
+            - name: HOMEPAGE_ALLOWED_HOSTS
+              value: homepage-k8s.frank.lab.io,homepage.frank.lab.io
+            - name: TZ
+              value: America/Recife
+            - name: LOG_TARGETS
+              value: stdout
+            - name: NODE_EXTRA_CA_CERTS   # Caddy's root CA: widgets call services through Caddy
+              value: /app/config/caddy-root.crt
+          envFrom:
+            - secretRef:
+                name: homepage-env
+          volumeMounts:
+            - name: config
+              mountPath: /app/config
+              readOnly: true
+          readinessProbe:
+            httpGet:
+              path: /api/healthcheck
+              port: 3000
+              httpHeaders:
+                - name: Host
+                  value: homepage.frank.lab.io
+          resources:
+            requests:
+              cpu: 20m
+              memory: 128Mi
+            limits:
+              memory: 512Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+      volumes:
+        - name: config
+          projected:
+            sources:
+              - configMap:
+                  name: homepage-config
+              - secret:
+                  name: homepage-config
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: homepage
+spec:
+  selector:
+    app: homepage
+  ports:
+    - port: 3000
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: homepage
+spec:
+  parentRefs:
+    - name: homelab
+      namespace: gateway
+      sectionName: https
+  hostnames:
+    - homepage-k8s.frank.lab.io   # temporary: the Docker stack keeps homepage.frank.lab.io until the cutover
+  rules:
+    - backendRefs:
+        - name: homepage
+          port: 3000

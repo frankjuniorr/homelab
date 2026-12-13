@@ -17,6 +17,10 @@
         stack_name: adguard
       tags: [docker-stacks, adguard]
 
+    - role: adguard-rewrites
+      tags: [docker-stacks, adguard]
+      when: adguard_enabled | bool
+
     - role: docker-stacks
       vars:
         stack_name: tailscale

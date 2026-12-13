@@ -7,3 +7,7 @@ k3s_disabled_components: [traefik, servicelb]
 
 # Kubeconfig written on the control machine (outside the repo); your ~/.kube/config is not touched.
 k3s_kubeconfig_dest: "{{ lookup('ansible.builtin.env', 'HOME') }}/.kube/homelab.yaml"
+
+# Internal domain: pods resolve it through AdGuard on netuno (keep in step with stacks `homelab_domain`).
+k3s_internal_domain: frank.lab.io
+k3s_internal_dns: "{{ hostvars['netuno'].ansible_host }}"

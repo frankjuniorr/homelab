@@ -6,7 +6,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 `homelab` is a **monorepo** (public on GitHub) that provisions and runs a personal homelab on **Proxmox**: Ansible creates the VMs, docker-compose stacks run the services. It replaces the former `homelab-iac` and `homelab-deploys` repos (archived).
 
-**Current scope = Phase 1 (Foundation) + the early start of the user-apps phase + the start of the Kubernetes phase** (cluster VMs, K3s, Argo CD, Sealed Secrets, MetalLB, Envoy Gateway and cert-manager so far; only a test app on the cluster) (first app: CALM; more user apps will come soon, as compose stacks on `netuno`). The other later phases (PostgreSQL/Garage consolidation into compose, media/cloud, Kubernetes + GitOps, monitoring) are re-introduced gradually, **one phase at a time**. Do not add code for phases that are not being implemented.
+**Current scope = Phase 1 (Foundation) + the early start of the user-apps phase + the start of the Kubernetes phase** (cluster VMs, K3s, Argo CD, Sealed Secrets, MetalLB, Envoy Gateway and cert-manager; first app being migrated: Homepage, as a pilot next to the Docker stack) (first app: CALM; more user apps will come soon, as compose stacks on `netuno`). The other later phases (PostgreSQL/Garage consolidation into compose, media/cloud, Kubernetes + GitOps, monitoring) are re-introduced gradually, **one phase at a time**. Do not add code for phases that are not being implemented.
 
 ```
 infra/    →  stacks/    →  k8s/ (Argo CD, from main)
@@ -41,6 +41,7 @@ just init              # Hook + dependency check + Galaxy collections + local SS
 just deploy            # infra → stacks
 just deploy-infra      # VMs, daily vzdump job, Docker on netuno (template 900 is deleted at the end)
 just deploy-argocd     # one-time bootstrap of Argo CD + root app (kubectl + ~/.kube/homelab.yaml); after that, merge to main to deploy
+just k8s-homepage      # render + seal the cluster Homepage secrets (services.yaml from the vault); commit the result
 just k8s-ca            # create/renew the cluster's intermediate CA (SealedSecret); valid 3 years
 just deploy-k8s        # install/upgrade K3s on the cluster nodes (also part of deploy-infra); kubeconfig in ~/.kube/homelab.yaml
 just deploy-notes      # rewrite the Proxmox Notes of the VMs (also part of deploy-infra)
@@ -122,6 +123,8 @@ The project's reference documentation lives in the Brain vault: `obsidian://open
 
 ## Gotchas
 
+- Apps on the cluster: until cutover the Docker stack stays up and the cluster copy answers on a temporary name. DNS names served by the cluster are listed in `cluster_dns_names` (stacks.yml; AdGuard rewrites to the gateway, added by the `adguard` tag). Pods resolve the internal domain through AdGuard (CoreDNS override written by the k3s role).
+- Homepage config exists twice during the pilot: the stack templates and `k8s/homepage/` (`config/` in plain text; `services.yaml.j2` is sealed by `just k8s-homepage`, run it after editing it or `vault_homepage_vps_links`).
 - Cluster TLS: cert-manager issues from an intermediate CA signed by Caddy's root (name-constrained to the homelab domain; the root key stays on netuno). Renew with `just k8s-ca` before 3 years. Rebuilding Caddy's CA or the Sealed Secrets key requires running it again.
 - MetalLB range (`k8s/metallb-config`) must stay outside the router's DHCP pool.
 - Gateway API CRDs come from K3s; Argo CD installs only Envoy Gateway's own CRDs.

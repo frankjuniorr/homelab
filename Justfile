@@ -80,6 +80,10 @@ deploy-notes: secrets-encrypt
 deploy-ha-config:
     cd infra && {{ansible_cmd}} main.yaml --tags "haos-config"
 
+# Gera e sela os segredos do Homepage do cluster (services.yaml + tokens) em k8s/homepage/secrets.sealed.yaml
+k8s-homepage: secrets-encrypt
+    cd stacks && {{ansible_cmd}} k8s-homepage.yaml
+
 # Instala/configura/inicia os apps do Home Assistant declarados em haos_addons (File editor, Samba, Terminal & SSH)
 deploy-ha-addons:
     cd infra && {{ansible_cmd}} main.yaml --tags "haos-addons"

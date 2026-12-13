@@ -63,6 +63,12 @@
         dest: /usr/local/bin/kubectl
         state: link
 
+    - name: "Resolve the internal domain through AdGuard (CoreDNS)"
+      ansible.builtin.template:
+        src: coredns-custom.yaml.j2
+        dest: /var/lib/rancher/k3s/server/manifests/coredns-custom.yaml
+        mode: "0600"
+
     - name: "Read the join token"
       ansible.builtin.slurp:
         src: /var/lib/rancher/k3s/server/node-token

@@ -47,6 +47,10 @@ homepage_proxmox_token_secret: "{{ lookup('ansible.builtin.file', lookup('ansibl
 proxmox_node_name: hyperspace01   # node name shown in the Proxmox UI (Homepage widget)
 haos_ip: "{{ hostvars['terra'].ansible_host }}"   # single source of truth: shared/hosts.yaml (the infra layer configures this fixed IP inside HAOS)
 
+# Names already served by the Kubernetes cluster: AdGuard rewrites them to the gateway instead of netuno
+cluster_gateway_ip: 192.168.1.240
+cluster_dns_names: [homepage-k8s]   # temporary name of the Homepage pilot
+
 # Tailscale (Subnet Router)
 tailscale_hostname: homelab-router
 tailscale_advertise_routes: "192.168.1.0/24"

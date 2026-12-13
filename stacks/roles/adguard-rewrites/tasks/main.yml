@@ -1,0 +1,32 @@
+---
+# Per-host DNS rewrites for what already runs on the cluster: they override the `*.<domain>` wildcard
+# (netuno/Caddy) and point the name at the cluster gateway. Only adds; remove a stale one in the AdGuard UI.
+- name: "Read the current DNS rewrites"
+  ansible.builtin.uri:
+    url: "http://127.0.0.1:{{ adguard_ui_port }}/control/rewrite/list"
+    url_username: "{{ adguard_admin_user }}"
+    url_password: "{{ vault_adguard_admin_password }}"
+    force_basic_auth: true
+    return_content: true
+  register: rewrites
+  retries: 5
+  delay: 3
+  until: rewrites.status == 200
+  no_log: true
+
+- name: "Point the cluster names at the gateway"
+  ansible.builtin.uri:
+    url: "http://127.0.0.1:{{ adguard_ui_port }}/control/rewrite/add"
+    method: POST
+    url_username: "{{ adguard_admin_user }}"
+    url_password: "{{ vault_adguard_admin_password }}"
+    force_basic_auth: true
+    body_format: json
+    body:
+      domain: "{{ item }}.{{ homelab_domain }}"
+      answer: "{{ cluster_gateway_ip }}"
+      enabled: true
+  loop: "{{ cluster_dns_names }}"
+  when: (item ~ '.' ~ homelab_domain) not in (rewrites.json | map(attribute='domain') | list)
+  changed_when: true
+  no_log: true
