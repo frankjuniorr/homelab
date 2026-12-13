@@ -1,0 +1,15 @@
+# Seals the Atuin database connection for the cluster (k8s/atuin/secrets.sealed.yaml). Run with `just k8s-atuin`.
+- name: "Seal the Atuin secrets for the cluster"
+  hosts: localhost
+  gather_facts: false
+  tasks:
+    - name: "Seal and write the secrets"
+      ansible.builtin.include_tasks: tasks/seal-secrets.yml
+      vars:
+        seal_namespace: atuin
+        seal_recipe: k8s-atuin
+        seal_out_file: "{{ playbook_dir }}/../k8s/atuin/secrets.sealed.yaml"
+        seal_secrets:
+          - name: atuin-db
+            data:
+              ATUIN_DB_URI: "postgres://atuin:{{ vault_postgres_atuin_password }}@{{ netuno_ip }}:{{ postgres_port }}/atuin"

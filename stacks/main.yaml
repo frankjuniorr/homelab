@@ -38,11 +38,6 @@
 
     - role: docker-stacks
       vars:
-        stack_name: atuin
-      tags: [docker-stacks, atuin]
-
-    - role: docker-stacks
-      vars:
         stack_name: postgres
       tags: [docker-stacks, postgres]
 

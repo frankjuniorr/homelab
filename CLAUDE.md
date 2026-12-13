@@ -6,7 +6,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 `homelab` is a **monorepo** (public on GitHub) that provisions and runs a personal homelab on **Proxmox**: Ansible creates the VMs, docker-compose stacks run the services. It replaces the former `homelab-iac` and `homelab-deploys` repos (archived).
 
-**Current scope = Phase 1 (Foundation) + the early start of the user-apps phase + the start of the Kubernetes phase** (cluster VMs, K3s, Argo CD, Sealed Secrets, MetalLB, Envoy Gateway and cert-manager; first app on it: Homepage) (first app: CALM; more user apps will come soon, as compose stacks on `netuno`). The other later phases (PostgreSQL/Garage consolidation into compose, media/cloud, Kubernetes + GitOps, monitoring) are re-introduced gradually, **one phase at a time**. Do not add code for phases that are not being implemented.
+**Current scope = Phase 1 (Foundation) + the early start of the user-apps phase + the start of the Kubernetes phase** (cluster VMs, K3s, Argo CD, Sealed Secrets, MetalLB, Envoy Gateway and cert-manager; apps on it: Homepage and Atuin) (first app: CALM; more user apps will come soon, on the cluster, always as Helm charts kept in this repo). The other later phases (PostgreSQL/Garage consolidation into compose, media/cloud, Kubernetes + GitOps, monitoring) are re-introduced gradually, **one phase at a time**. Do not add code for phases that are not being implemented.
 
 ```
 infra/    →  stacks/    →  k8s/ (Argo CD, from main)
@@ -16,7 +16,7 @@ Proxmox VMs   docker-compose on netuno
 | Directory | Role | Details |
 |---|---|---|
 | `infra/` | Proxmox layer: cloud-init template, VMs `netuno` (Docker host) and `terra` (Home Assistant OS, incl. its apps), daily `vzdump`, Docker install, local SSH/`/etc/hosts`, local Samba mount of HA | `infra/CLAUDE.md` |
-| `stacks/` | Workload layer: compose stacks on `netuno` — AdGuard, Tailscale, Duplicati, Glances (monitor), Atuin (history sync), PostgreSQL (central database for the cluster apps), CALM (user app: collections catalog), Caddy (TLS reverse proxy) | `stacks/CLAUDE.md` |
+| `stacks/` | Workload layer: compose stacks on `netuno` — AdGuard, Tailscale, Duplicati, Glances (monitor), PostgreSQL (central database for the cluster apps), CALM (user app: collections catalog), Caddy (TLS reverse proxy) | `stacks/CLAUDE.md` |
 | `k8s/` | GitOps: `bootstrap/root.yaml` (app of apps), `apps/` (one Argo CD Application per component), `argocd/` (Argo CD itself). Argo CD reads `main` from GitHub. Secrets only as SealedSecret — plain `Secret` manifests are blocked by the guard. | |
 | `shared/` | Single inventory `hosts.yaml` (Ansible-Vault encrypted) + `hosts.sample.yaml` + the `beautiful_output` callback plugin | below |
 | `scripts/` | `check_dependencies.sh`, `doctor.sh`, `pre-commit.sh`, `pr-review.sh`, icon tools | |
@@ -42,13 +42,14 @@ just deploy            # infra → stacks
 just deploy-infra      # VMs, daily vzdump job, Docker on netuno (template 900 is deleted at the end)
 just deploy-argocd     # one-time bootstrap of Argo CD + root app (kubectl + ~/.kube/homelab.yaml); after that, merge to main to deploy
 just k8s-homepage      # render + seal the cluster Homepage secrets (services.yaml from the vault); commit the result
+just k8s-atuin         # seal the Atuin database connection (only when the password or netuno IP change)
 just k8s-ca            # create/renew the cluster's intermediate CA (SealedSecret); valid 3 years
 just deploy-k8s        # install/upgrade K3s on the cluster nodes (also part of deploy-infra); kubeconfig in ~/.kube/homelab.yaml
 just deploy-notes      # rewrite the Proxmox Notes of the VMs (also part of deploy-infra)
 just deploy-ha-config   # push the managed Home Assistant configuration.yaml (validate, rollback, restart core)
 just deploy-ha-addons # install/configure/start the HA apps in `haos_addons` (File editor, Samba, Terminal & SSH); also in deploy-infra
 just mount-ha          # mount the HA Samba share `config` at ~/mnt/haos (CIFS + fstab automount, needs sudo)
-just deploy-stacks     # AdGuard → Tailscale → Duplicati → Glances → Atuin → PostgreSQL → CALM → Caddy   (just deploy-stacks adguard | tailscale | duplicati | glances | atuin | postgres | calm | caddy)
+just deploy-stacks     # AdGuard → Tailscale → Duplicati → Glances → PostgreSQL → CALM → Caddy   (just deploy-stacks adguard | tailscale | duplicati | glances | postgres | calm | caddy)
 
 # Operate
 just update | update-guests | update-proxmox
@@ -123,6 +124,7 @@ The project's reference documentation lives in the Brain vault: `obsidian://open
 
 ## Gotchas
 
+- User apps run on the cluster **as Helm charts, and every chart lives in this repo**; app repos only publish images and bump the tag in the chart values here. CALM is still a compose stack until it is migrated.
 - DNS names served by the cluster are listed in `cluster_dns_names` (stacks.yml; AdGuard rewrites them to the gateway, added by the `adguard` tag; removing a stale rewrite is manual). Pods resolve the internal domain through AdGuard (CoreDNS override written by the k3s role).
 - Homepage lives in `k8s/homepage/` (`config/` in plain text; `services.yaml.j2` is sealed by `just k8s-homepage`, run it after editing it or `vault_homepage_vps_links`).
 - Cluster TLS: cert-manager issues from an intermediate CA signed by Caddy's root (name-constrained to the homelab domain; the root key stays on netuno). Renew with `just k8s-ca` before 3 years. Rebuilding Caddy's CA or the Sealed Secrets key requires running it again.
