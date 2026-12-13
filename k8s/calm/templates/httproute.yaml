@@ -1,0 +1,20 @@
+# Upload size: Envoy sets no body limit by default, nginx in the web pod enforces 64 MB.
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: {{ .Release.Name }}
+  labels:
+    {{- include "calm.selectorLabels" . | nindent 4 }}
+spec:
+  parentRefs:
+    - name: {{ .Values.gateway.name }}
+      namespace: {{ .Values.gateway.namespace }}
+      sectionName: {{ .Values.gateway.sectionName }}
+  hostnames:
+    - {{ .Values.hostname | quote }}   # AdGuard rewrite to the gateway: `cluster_dns_names` in stacks.yml
+  rules:
+    - backendRefs:
+        - name: {{ .Release.Name }}-web
+          port: 8080
+      timeouts:
+        request: {{ .Values.gateway.requestTimeout }}

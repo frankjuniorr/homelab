@@ -1,0 +1,33 @@
+# Seals the connections of the CALM that runs on the cluster (k8s/calm/secrets.sealed.yaml): PostgreSQL and
+# Garage on netuno plus the optional integrations. Run with `just k8s-calm`.
+- name: "Seal the CALM secrets for the cluster"
+  hosts: localhost
+  gather_facts: false
+  tasks:
+    - name: "Assert that every required secret is defined and not empty"
+      ansible.builtin.assert:
+        that:
+          - lookup('ansible.builtin.vars', item, default='') | length > 0
+        fail_msg: "Required variable '{{ item }}' is missing or empty (add it with: just secrets-edit stacks)"
+        quiet: true
+      loop: [vault_postgres_calm_password, vault_garage_calm_access_key, vault_garage_calm_secret_key]
+      no_log: true
+
+    - name: "Seal and write the secrets"
+      ansible.builtin.include_tasks: tasks/seal-secrets.yml
+      vars:
+        seal_namespace: calm
+        seal_recipe: k8s-calm
+        seal_out_file: "{{ playbook_dir }}/../k8s/calm/secrets.sealed.yaml"
+        seal_secrets:
+          - name: calm-env
+            data:
+              # urlencode keeps "/", which is not valid inside the password of a URL
+              CALM_DATABASE_URL: "postgres://calm:{{ vault_postgres_calm_password | urlencode | replace('/', '%2F') }}@{{ netuno_ip }}:{{ postgres_port }}/calm"
+              CALM_S3_ENDPOINT: "http://{{ netuno_ip }}:{{ garage_port }}"
+              CALM_S3_ACCESS_KEY_ID: "{{ vault_garage_calm_access_key }}"
+              CALM_S3_SECRET_ACCESS_KEY: "{{ vault_garage_calm_secret_key }}"
+              CALM_DISCOGS_TOKEN: "{{ vault_calm_discogs_token | default('') }}"
+              CALM_APIFY_TOKEN: "{{ vault_calm_apify_token | default('') }}"
+              CALM_SPOTIFY_CLIENT_ID: "{{ vault_calm_spotify_client_id | default('') }}"
+              CALM_SPOTIFY_CLIENT_SECRET: "{{ vault_calm_spotify_client_secret | default('') }}"

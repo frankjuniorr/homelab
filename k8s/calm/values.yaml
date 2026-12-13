@@ -1,0 +1,52 @@
+# CALM on the cluster. Stateless: items in the `calm` database of the `postgres` stack, pictures in the Garage
+# bucket (both on netuno). Connections and credentials are sealed in secrets.sealed.yaml (`just k8s-calm`).
+
+image:
+  api:
+    repository: ghcr.io/frankjuniorr/calm-api
+  web:
+    repository: ghcr.io/frankjuniorr/calm-web
+  tag: "0.5.0"   # one version for both images (released together) — the only place to bump it
+  pullPolicy: IfNotPresent
+
+# Temporary name while CALM on netuno keeps answering `calm.<domain>`. Changing it also means updating
+# `cluster_dns_names` (stacks.yml) and the Homepage card (k8s/homepage/services.yaml.j2).
+hostname: calm-k8s.frank.lab.io
+
+gateway:
+  name: homelab
+  namespace: gateway
+  sectionName: https
+  requestTimeout: 300s   # Envoy's default (15s) would cut imports and lookups; same as nginx's proxy_read_timeout
+
+secretName: calm-env   # Secret created from secrets.sealed.yaml
+
+timezone: America/Recife
+clusterDomain: cluster.local
+
+s3:   # the endpoint is in the sealed secret (netuno's address comes from the inventory)
+  bucket: calm
+  region: garage
+
+api:
+  replicas: 1
+  resources:
+    requests:
+      cpu: 20m
+      memory: 64Mi
+    limits:
+      memory: 512Mi   # decodes pictures and holds imports in memory
+  tmpSizeLimit: 256Mi   # multipart uploads larger than 32 MB spill to /tmp
+
+web:
+  replicas: 1
+  # nginx resolves the api Service with this DNS server and ignores search domains (hence the FQDN upstream).
+  # A name here is looked up once, when nginx starts.
+  resolver: kube-dns.kube-system.svc.cluster.local
+  resources:
+    requests:
+      cpu: 10m
+      memory: 16Mi
+    limits:
+      memory: 128Mi
+  tmpSizeLimit: 256Mi   # nginx buffers uploads (up to 64 MB each) in /tmp

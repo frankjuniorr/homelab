@@ -88,6 +88,10 @@ k8s-homepage: secrets-encrypt
 k8s-atuin: secrets-encrypt
     cd stacks && {{ansible_cmd}} k8s-atuin.yaml
 
+# Gera e sela as conexões do CALM do cluster (Postgres, Garage e integrações) em k8s/calm/secrets.sealed.yaml
+k8s-calm: secrets-encrypt
+    cd stacks && {{ansible_cmd}} k8s-calm.yaml
+
 # Instala/configura/inicia os apps do Home Assistant declarados em haos_addons (File editor, Samba, Terminal & SSH)
 deploy-ha-addons:
     cd infra && {{ansible_cmd}} main.yaml --tags "haos-addons"
@@ -207,6 +211,7 @@ urls:
     printf "%-16s %s\n" "Atuin (sync)"   "https://atuin.$domain"
     printf "%-16s %s\n" "Argo CD"        "https://argocd.$domain"
     enabled calm      && printf "%-16s %s\n" "CALM"           "https://calm.$domain"
+    printf "%-16s %s\n" "CALM (cluster)" "https://calm-k8s.$domain"
     printf "%-16s %s\n" "Home Assistant" "https://ha.$domain"
 
 # TUI interativa para revisar/aprovar/mergear PRs (requer gum)
