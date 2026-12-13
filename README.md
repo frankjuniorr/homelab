@@ -42,7 +42,7 @@ The **user-apps phase has started early** with CALM; more user apps will follow 
 
 ```
 homelab/
-├── infra/      # Ansible: Proxmox template, VMs (netuno, terra), daily vzdump job, Docker install, local SSH
+├── infra/      # Ansible: Proxmox template, VMs (netuno, terra, K8s nodes), VM notes, daily vzdump job, Docker install, local SSH
 ├── stacks/     # Ansible + compose: AdGuard, Tailscale, Duplicati, Glances, Homepage, Atuin, CALM, Caddy on netuno
 ├── shared/     # single inventory (Ansible-Vault encrypted) + sample + callback plugin
 ├── scripts/    # dependency check, doctor, pre-commit hook + secrets guard (check-secrets.py), PR review
@@ -82,6 +82,7 @@ just deploy            # infra → stacks
 | :--- | :--- |
 | `just deploy` | Full deploy: VMs and Docker host, then the compose stacks. |
 | `just deploy-infra` / `just deploy-vms` | Infra layer only (everything / only the VMs). |
+| `just deploy-notes` | Rewrite the Proxmox Notes of the VMs (also part of `just deploy-infra`). |
 | `just deploy-ha-config` | Push the managed Home Assistant `configuration.yaml` (validated, rolled back on failure, restarts the core). |
 | `just deploy-ha-addons` | Install/configure/start the declared Home Assistant apps (File editor, Samba share, Terminal & SSH); also part of `just deploy-infra`. |
 | `just mount-ha` | Mount the Home Assistant Samba share (`config`) at `~/mnt/haos` (CIFS + fstab automount; needs sudo). |

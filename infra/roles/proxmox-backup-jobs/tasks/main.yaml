@@ -1,4 +1,5 @@
 ---
+# Cluster nodes (k8s_hosts) are left out: they are rebuilt by Ansible + Git, and their app data is dumped elsewhere.
 # Idempotent: create the job when missing, otherwise update it in place.
 - name: "Read existing Proxmox backup jobs"
   ansible.builtin.command: "pvesh get /cluster/backup --output-format json"
@@ -7,7 +8,7 @@
 
 - name: "Build the vzdump job definition"
   ansible.builtin.set_fact:
-    vzdump_vmids: "{{ groups['vms_all'] | map('extract', hostvars, 'proxmox_vm_id') | map('string') | sort | join(',') }}"
+    vzdump_vmids: "{{ groups['vms_all'] | difference(groups['k8s_hosts'] | default([])) | map('extract', hostvars, 'proxmox_vm_id') | map('string') | sort | join(',') }}"
     vzdump_job_exists: "{{ (vzdump_jobs.stdout | from_json | selectattr('id', 'equalto', vzdump_job_id) | list | length) > 0 }}"
 
 - name: "Create the vzdump job"

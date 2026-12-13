@@ -15,6 +15,21 @@
         - vms
 
 ##############################################
+# Proxmox "Notes" panel of every VM (skips VMs that do not exist yet)
+##############################################
+- name: "Write the Proxmox Notes of the VMs"
+  hosts: proxmox_nodes
+  gather_facts: false
+  become: true
+
+  roles:
+    - role: proxmox-write-notes
+      tags:
+        - proxmox-init
+        - vms
+        - notes
+
+##############################################
 # Daily vzdump of the VMs (netuno, terra)
 ##############################################
 - name: "Schedule daily vzdump of the VMs"
