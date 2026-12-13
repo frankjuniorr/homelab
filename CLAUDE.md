@@ -6,10 +6,10 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 `homelab` is a **monorepo** (public on GitHub) that provisions and runs a personal homelab on **Proxmox**: Ansible creates the VMs, docker-compose stacks run the services. It replaces the former `homelab-iac` and `homelab-deploys` repos (archived).
 
-**Current scope = Phase 1 (Foundation) + the early start of the user-apps phase + the start of the Kubernetes phase** (cluster VMs and K3s so far: no `k8s/` yet) (first app: CALM; more user apps will come soon, as compose stacks on `netuno`). The other later phases (PostgreSQL/Garage consolidation into compose, media/cloud, Kubernetes + GitOps, monitoring) are re-introduced gradually, **one phase at a time**. Do not add code for phases that are not being implemented.
+**Current scope = Phase 1 (Foundation) + the early start of the user-apps phase + the start of the Kubernetes phase** (cluster VMs, K3s, Argo CD and Sealed Secrets so far; no apps on the cluster yet) (first app: CALM; more user apps will come soon, as compose stacks on `netuno`). The other later phases (PostgreSQL/Garage consolidation into compose, media/cloud, Kubernetes + GitOps, monitoring) are re-introduced gradually, **one phase at a time**. Do not add code for phases that are not being implemented.
 
 ```
-infra/    →  stacks/    →  (k8s/ — Phase 5, not present yet)
+infra/    →  stacks/    →  k8s/ (Argo CD, from main)
 Proxmox VMs   docker-compose on netuno
 ```
 
@@ -17,6 +17,7 @@ Proxmox VMs   docker-compose on netuno
 |---|---|---|
 | `infra/` | Proxmox layer: cloud-init template, VMs `netuno` (Docker host) and `terra` (Home Assistant OS, incl. its apps), daily `vzdump`, Docker install, local SSH/`/etc/hosts`, local Samba mount of HA | `infra/CLAUDE.md` |
 | `stacks/` | Workload layer: compose stacks on `netuno` — AdGuard, Tailscale, Duplicati, Glances (monitor), Homepage (start page), Atuin (history sync), CALM (user app: collections catalog), Caddy (TLS reverse proxy) | `stacks/CLAUDE.md` |
+| `k8s/` | GitOps: `bootstrap/root.yaml` (app of apps), `apps/` (one Argo CD Application per component), `argocd/` (Argo CD itself). Argo CD reads `main` from GitHub. Secrets only as SealedSecret — plain `Secret` manifests are blocked by the guard. | |
 | `shared/` | Single inventory `hosts.yaml` (Ansible-Vault encrypted) + `hosts.sample.yaml` + the `beautiful_output` callback plugin | below |
 | `scripts/` | `check_dependencies.sh`, `doctor.sh`, `pre-commit.sh`, `pr-review.sh`, icon tools | |
 | `images/` | Icons used in Proxmox notes | |
@@ -39,6 +40,7 @@ just init              # Hook + dependency check + Galaxy collections + local SS
 # Deploy
 just deploy            # infra → stacks
 just deploy-infra      # VMs, daily vzdump job, Docker on netuno (template 900 is deleted at the end)
+just deploy-argocd     # one-time bootstrap of Argo CD + root app (kubectl + ~/.kube/homelab.yaml); after that, merge to main to deploy
 just deploy-k8s        # install/upgrade K3s on the cluster nodes (also part of deploy-infra); kubeconfig in ~/.kube/homelab.yaml
 just deploy-notes      # rewrite the Proxmox Notes of the VMs (also part of deploy-infra)
 just deploy-ha-config   # push the managed Home Assistant configuration.yaml (validate, rollback, restart core)

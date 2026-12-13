@@ -1,0 +1,7 @@
+# Argo CD itself: applied once by `just deploy-argocd`, then kept in sync by the `argocd` Application.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: argocd
+resources:
+  - namespace.yaml
+  - https://raw.githubusercontent.com/argoproj/argo-cd/v3.6.6/manifests/install.yaml
