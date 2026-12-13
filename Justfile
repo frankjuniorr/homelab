@@ -25,8 +25,8 @@ init-hosts:
 # Instala o git pre-commit hook (garante que os arquivos de segredos estão criptografados)
 install-hooks:
     @echo "Installing git pre-commit hook..."
-    @cp -f scripts/pre-commit.sh .git/hooks/pre-commit
-    @chmod +x .git/hooks/pre-commit
+    @cp -f scripts/pre-commit.sh "$(git rev-parse --git-path hooks)/pre-commit"
+    @chmod +x "$(git rev-parse --git-path hooks)/pre-commit"
     @echo "Hook installed successfully."
 
 # Configuração inicial do ambiente:
