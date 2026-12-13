@@ -1,0 +1,16 @@
+# Argo CD UI (its own login). AdGuard rewrite to the gateway: `cluster_dns_names` in stacks.yml.
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: argocd
+spec:
+  parentRefs:
+    - name: homelab
+      namespace: gateway
+      sectionName: https
+  hostnames:
+    - argocd.frank.lab.io
+  rules:
+    - backendRefs:
+        - name: argocd-server
+          port: 80

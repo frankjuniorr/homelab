@@ -126,6 +126,7 @@ The project's reference documentation lives in the Brain vault: `obsidian://open
 
 - User apps run on the cluster **as Helm charts, and every chart lives in this repo**; app repos only publish images and bump the tag in the chart values here. CALM is still a compose stack until it is migrated.
 - DNS names served by the cluster are listed in `cluster_dns_names` (stacks.yml; AdGuard rewrites them to the gateway, added by the `adguard` tag; removing a stale rewrite is manual). Pods resolve the internal domain through AdGuard (CoreDNS override written by the k3s role).
+- Argo CD UI: `https://argocd.<domain>`. Its read-only `homepage` account (API token in `vault_homepage_argocd_token`) feeds the Homepage widget; after rebuilding Argo CD generate a new token (`argocd account generate-token --account homepage`), save it in the vault and run `just k8s-homepage`.
 - Homepage lives in `k8s/homepage/` (`config/` in plain text; `services.yaml.j2` is sealed by `just k8s-homepage`, run it after editing it or `vault_homepage_vps_links`).
 - Cluster TLS: cert-manager issues from an intermediate CA signed by Caddy's root (name-constrained to the homelab domain; the root key stays on netuno). Renew with `just k8s-ca` before 3 years. Rebuilding Caddy's CA or the Sealed Secrets key requires running it again.
 - MetalLB range (`k8s/metallb-config`) must stay outside the router's DHCP pool.

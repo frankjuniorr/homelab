@@ -205,6 +205,7 @@ urls:
     enabled glances   && printf "%-16s %s\n" "Glances"        "https://glances.$domain"
     printf "%-16s %s\n" "Homepage"       "https://homepage.$domain"
     printf "%-16s %s\n" "Atuin (sync)"   "https://atuin.$domain"
+    printf "%-16s %s\n" "Argo CD"        "https://argocd.$domain"
     enabled calm      && printf "%-16s %s\n" "CALM"           "https://calm.$domain"
     printf "%-16s %s\n" "Home Assistant" "https://ha.$domain"
 

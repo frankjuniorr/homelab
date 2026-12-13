@@ -23,7 +23,8 @@
           - name: homepage-env
             data: "{{ {'HOMEPAGE_VAR_ADGUARD_PASSWORD': vault_adguard_admin_password,
                        'HOMEPAGE_VAR_PROXMOX_TOKEN_SECRET': homepage_proxmox_token_secret,
-                       'HOMEPAGE_VAR_HA_TOKEN': vault_homepage_ha_token | default('')} }}"
+                       'HOMEPAGE_VAR_HA_TOKEN': vault_homepage_ha_token | default(''),
+                       'HOMEPAGE_VAR_ARGOCD_TOKEN': vault_homepage_argocd_token | default('')} }}"
           - name: homepage-config
             data: "{{ {'services.yaml': lookup('ansible.builtin.template', playbook_dir ~ '/../k8s/homepage/services.yaml.j2'),
                        'caddy-root.crt': caddy_root.content | b64decode} }}"

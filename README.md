@@ -84,7 +84,7 @@ just deploy            # infra → stacks
 | `just deploy` | Full deploy: VMs and Docker host, then the compose stacks. |
 | `just deploy-infra` / `just deploy-vms` | Infra layer only (everything / only the VMs). |
 | `just deploy-k8s` | Install/upgrade K3s on the cluster nodes (also part of `just deploy-infra`). Kubeconfig: `KUBECONFIG=~/.kube/homelab.yaml`. |
-| `just deploy-argocd [revision]` | Bootstrap Argo CD and the root app. Afterwards, changes under `k8s/` deploy by merging to `main`. UI: `kubectl -n argocd port-forward svc/argocd-server 8080:443`. |
+| `just deploy-argocd [revision]` | Bootstrap Argo CD and the root app. Afterwards, changes under `k8s/` deploy by merging to `main`. UI: `https://argocd.<domain>`. |
 | `just k8s-ca` | Create/renew the cluster's intermediate CA (signed by Caddy's root on netuno) as a SealedSecret. |
 | `just deploy-notes` | Rewrite the Proxmox Notes of the VMs (also part of `just deploy-infra`). |
 | `just deploy-ha-config` | Push the managed Home Assistant `configuration.yaml` (validated, rolled back on failure, restarts the core). |
