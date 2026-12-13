@@ -75,9 +75,9 @@ all:
     indra:
       ansible_host: ""
       ansible_user: "indra"
-      root_password: "{{ hostvars['netuno']['root_password'] }}"
+      root_password: ""            # same value as netuno (use a YAML anchor)
       vm_user: "indra"
-      vm_user_passwd: "{{ hostvars['netuno']['vm_user_passwd'] }}"
+      vm_user_passwd: ""            # same value as netuno (use a YAML anchor)
 
       proxmox_vm_id:
       proxmox_cpu: 2
@@ -89,9 +89,9 @@ all:
     ganesha:
       ansible_host: ""
       ansible_user: "ganesha"
-      root_password: "{{ hostvars['netuno']['root_password'] }}"
+      root_password: ""            # same value as netuno (use a YAML anchor)
       vm_user: "ganesha"
-      vm_user_passwd: "{{ hostvars['netuno']['vm_user_passwd'] }}"
+      vm_user_passwd: ""            # same value as netuno (use a YAML anchor)
 
       proxmox_vm_id:
       proxmox_cpu: 2
@@ -103,9 +103,9 @@ all:
     lakshmi:
       ansible_host: ""
       ansible_user: "lakshmi"
-      root_password: "{{ hostvars['netuno']['root_password'] }}"
+      root_password: ""            # same value as netuno (use a YAML anchor)
       vm_user: "lakshmi"
-      vm_user_passwd: "{{ hostvars['netuno']['vm_user_passwd'] }}"
+      vm_user_passwd: ""            # same value as netuno (use a YAML anchor)
 
       proxmox_vm_id:
       proxmox_cpu: 2

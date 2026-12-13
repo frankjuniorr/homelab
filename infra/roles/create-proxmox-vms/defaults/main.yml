@@ -27,3 +27,6 @@ haos_addons:
       password: ""
     network:
       22/tcp: 22                     # the app ships with the port disabled
+
+# HA 2026.11+ serves the UI on :80 (keep in step with haos_ui_port in the stacks layer)
+haos_http_port: 80

@@ -39,7 +39,7 @@
 - name: "Wait for the HAOS VM to answer on its fixed IP"
   ansible.builtin.wait_for:
     host: "{{ hostvars[haos_host].ansible_host }}"
-    port: 8123
+    port: "{{ haos_http_port }}"
     delay: 5
     timeout: 600
   delegate_to: localhost
