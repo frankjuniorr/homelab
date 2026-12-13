@@ -1,0 +1,97 @@
+# Central PostgreSQL — one server, one database and one user per app. Clients: the Kubernetes cluster nodes.
+#   postgres       published on {{ netuno_ip }}:{{ postgres_port }}; who may connect is decided by conf/pg_hba.conf.
+#   postgres-maint at start: creates the missing app roles/databases and applies their passwords;
+#                  then a daily consistent dump at {{ postgres_dump_time[:2] }}:{{ postgres_dump_time[2:] }} into ./backup, keeping {{ postgres_dump_keep }} days:
+#                  <db>-YYYYMMDD.dump (pg_dump -Fc) and globals-YYYYMMDD.sql (roles). Duplicati ships ./backup
+#                  off-site; `just doctor` alerts when a dump is older than 26 h.
+# Adding an app: name in `postgres_app_databases`, <NAME>_DB_PASSWORD in the stack env, password in the vault.
+services:
+  postgres:
+    image: postgres:{{ postgres_image_version }}
+    container_name: postgres
+    command: ["postgres", "-c", "hba_file=/etc/postgresql/pg_hba.conf"]
+    environment:
+      TZ: {{ docker_timezone }}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+    ports:
+      - "{{ netuno_ip }}:{{ postgres_port }}:5432"
+    volumes:
+      - ./data:/var/lib/postgresql   # PostgreSQL 18+ keeps PGDATA in a per-major subdirectory
+      - ./conf:/etc/postgresql:ro
+    shm_size: 128mb
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "postgres"]   # TCP: down while initdb runs
+      interval: 10s
+      timeout: 5s
+      retries: 12
+    security_opt:
+      - no-new-privileges:true
+    restart: unless-stopped
+
+  maint:
+    image: postgres:{{ postgres_image_version }}
+    container_name: postgres-maint
+    user: "999:999"
+    init: true
+    depends_on:
+      postgres:
+        condition: service_healthy
+    entrypoint: ["/bin/bash", "-c"]
+    command:
+      - |
+        set -u
+        umask 077
+        trap 'exit 0' TERM   # stop at once instead of waiting for the sleep
+        for db in $$APP_DATABASES; do
+          export APP_DB="$$db"
+          pw_var="$${db^^}_DB_PASSWORD"
+          export APP_DB_PASSWORD="$${!pw_var}"
+          psql -q -v ON_ERROR_STOP=1 <<'SQL' || exit 1
+        \getenv name APP_DB
+        \getenv password APP_DB_PASSWORD
+        SELECT format('CREATE ROLE %I LOGIN', :'name') WHERE NOT EXISTS (SELECT FROM pg_roles WHERE rolname = :'name') \gexec
+        SELECT format('ALTER ROLE %I PASSWORD %L', :'name', :'password') \gexec
+        SELECT format('CREATE DATABASE %I OWNER %I', :'name', :'name') WHERE NOT EXISTS (SELECT FROM pg_database WHERE datname = :'name') \gexec
+        SELECT format('REVOKE CONNECT, TEMPORARY ON DATABASE %I FROM PUBLIC', :'name') \gexec
+        SQL
+          echo "$$(date -Iseconds) database ready: $$db"
+        done
+
+        dump() {   # dump <output file> <command...> — temp file + rename, so a partial dump never counts
+          local out="$$1"; shift
+          [ -f "$$out" ] && return 0
+          if "$$@" > "$$out.tmp" && mv "$$out.tmp" "$$out"; then
+            echo "$$(date -Iseconds) dump ok: $$out"
+          else
+            echo "$$(date -Iseconds) dump FAILED: $$out" >&2
+            rm -f "$$out.tmp"
+            return 1
+          fi
+        }
+
+        while :; do
+          today=$$(date +%Y%m%d)
+          if [ "1$$(date +%H%M)" -ge 1{{ postgres_dump_time }} ]; then
+            for db in $$APP_DATABASES; do
+              dump "/backup/$$db-$$today.dump" pg_dump -Fc -d "$$db" &&
+                ls -1t /backup/"$$db"-*.dump | tail -n +{{ postgres_dump_keep | int + 1 }} | xargs -r rm -f
+            done
+            dump "/backup/globals-$$today.sql" pg_dumpall --globals-only &&
+              ls -1t /backup/globals-*.sql | tail -n +{{ postgres_dump_keep | int + 1 }} | xargs -r rm -f
+          fi
+          sleep 60 & wait $$!
+        done
+    environment:
+      TZ: {{ docker_timezone }}
+      PGHOST: postgres
+      PGUSER: postgres
+      PGPASSWORD: ${POSTGRES_PASSWORD}
+      APP_DATABASES: "{{ postgres_app_databases | join(' ') }}"
+{% for db in postgres_app_databases %}
+      {{ db | upper }}_DB_PASSWORD: ${% raw %}{{% endraw %}{{ db | upper }}_DB_PASSWORD}
+{% endfor %}
+    volumes:
+      - ./backup:/backup
+    security_opt:
+      - no-new-privileges:true
+    restart: unless-stopped

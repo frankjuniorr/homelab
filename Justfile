@@ -93,7 +93,7 @@ deploy-vms:
     cd infra && {{ansible_cmd}} main.yaml --tags "vms"
 
 # Camada stacks: AdGuard → Tailscale → Duplicati → Glances → Homepage → Atuin → CALM → Caddy na netuno
-# Exemplos: just deploy-stacks | just deploy-stacks adguard | just deploy-stacks calm
+# Exemplos: just deploy-stacks | just deploy-stacks adguard | just deploy-stacks calm | just deploy-stacks postgres
 deploy-stacks tag="docker-stacks":
     cd stacks && {{ansible_cmd}} main.yaml --tags "{{tag}}"
 

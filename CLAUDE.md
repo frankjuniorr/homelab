@@ -16,7 +16,7 @@ Proxmox VMs   docker-compose on netuno
 | Directory | Role | Details |
 |---|---|---|
 | `infra/` | Proxmox layer: cloud-init template, VMs `netuno` (Docker host) and `terra` (Home Assistant OS, incl. its apps), daily `vzdump`, Docker install, local SSH/`/etc/hosts`, local Samba mount of HA | `infra/CLAUDE.md` |
-| `stacks/` | Workload layer: compose stacks on `netuno` — AdGuard, Tailscale, Duplicati, Glances (monitor), Homepage (start page), Atuin (history sync), CALM (user app: collections catalog), Caddy (TLS reverse proxy) | `stacks/CLAUDE.md` |
+| `stacks/` | Workload layer: compose stacks on `netuno` — AdGuard, Tailscale, Duplicati, Glances (monitor), Homepage (start page), Atuin (history sync), PostgreSQL (central database for the cluster apps), CALM (user app: collections catalog), Caddy (TLS reverse proxy) | `stacks/CLAUDE.md` |
 | `k8s/` | GitOps: `bootstrap/root.yaml` (app of apps), `apps/` (one Argo CD Application per component), `argocd/` (Argo CD itself). Argo CD reads `main` from GitHub. Secrets only as SealedSecret — plain `Secret` manifests are blocked by the guard. | |
 | `shared/` | Single inventory `hosts.yaml` (Ansible-Vault encrypted) + `hosts.sample.yaml` + the `beautiful_output` callback plugin | below |
 | `scripts/` | `check_dependencies.sh`, `doctor.sh`, `pre-commit.sh`, `pr-review.sh`, icon tools | |
@@ -47,7 +47,7 @@ just deploy-notes      # rewrite the Proxmox Notes of the VMs (also part of depl
 just deploy-ha-config   # push the managed Home Assistant configuration.yaml (validate, rollback, restart core)
 just deploy-ha-addons # install/configure/start the HA apps in `haos_addons` (File editor, Samba, Terminal & SSH); also in deploy-infra
 just mount-ha          # mount the HA Samba share `config` at ~/mnt/haos (CIFS + fstab automount, needs sudo)
-just deploy-stacks     # AdGuard → Tailscale → Duplicati → Glances → Homepage → Atuin → CALM → Caddy   (just deploy-stacks adguard | tailscale | duplicati | glances | homepage | atuin | calm | caddy)
+just deploy-stacks     # AdGuard → Tailscale → Duplicati → Glances → Homepage → Atuin → PostgreSQL → CALM → Caddy   (just deploy-stacks adguard | tailscale | duplicati | glances | homepage | atuin | postgres | calm | caddy)
 
 # Operate
 just update | update-guests | update-proxmox
