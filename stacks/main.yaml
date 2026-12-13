@@ -38,11 +38,6 @@
 
     - role: docker-stacks
       vars:
-        stack_name: homepage
-      tags: [docker-stacks, homepage]
-
-    - role: docker-stacks
-      vars:
         stack_name: atuin
       tags: [docker-stacks, atuin]
 
@@ -51,7 +46,7 @@
         stack_name: postgres
       tags: [docker-stacks, postgres]
 
-    # User app (early start of the user-apps phase). After homepage: calm-web joins homepage_default.
+    # User app (early start of the user-apps phase).
     - role: docker-stacks
       vars:
         stack_name: calm

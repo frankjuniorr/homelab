@@ -96,7 +96,7 @@ mount-ha:
 deploy-vms:
     cd infra && {{ansible_cmd}} main.yaml --tags "vms"
 
-# Camada stacks: AdGuard → Tailscale → Duplicati → Glances → Homepage → Atuin → CALM → Caddy na netuno
+# Camada stacks: AdGuard → Tailscale → Duplicati → Glances → Atuin → CALM → Caddy na netuno
 # Exemplos: just deploy-stacks | just deploy-stacks adguard | just deploy-stacks calm | just deploy-stacks postgres
 deploy-stacks tag="docker-stacks":
     cd stacks && {{ansible_cmd}} main.yaml --tags "{{tag}}"
@@ -199,7 +199,7 @@ urls:
     enabled adguard   && printf "%-16s %s\n" "AdGuard Home"   "https://adguard.$domain"
     enabled duplicati && printf "%-16s %s\n" "Duplicati"      "https://duplicati.$domain"
     enabled glances   && printf "%-16s %s\n" "Glances"        "https://glances.$domain"
-    enabled homepage  && printf "%-16s %s\n" "Homepage"       "https://homepage.$domain"
+    printf "%-16s %s\n" "Homepage"       "https://homepage.$domain"
     enabled atuin     && printf "%-16s %s\n" "Atuin (sync)"   "https://atuin.$domain"
     enabled calm      && printf "%-16s %s\n" "CALM"           "https://calm.$domain"
     printf "%-16s %s\n" "Home Assistant" "https://ha.$domain"

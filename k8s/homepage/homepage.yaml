@@ -59,7 +59,7 @@ spec:
             - containerPort: 3000
           env:
             - name: HOMEPAGE_ALLOWED_HOSTS
-              value: homepage-k8s.frank.lab.io,homepage.frank.lab.io
+              value: homepage.frank.lab.io
             - name: TZ
               value: America/Recife
             - name: LOG_TARGETS
@@ -117,7 +117,7 @@ spec:
       namespace: gateway
       sectionName: https
   hostnames:
-    - homepage-k8s.frank.lab.io   # temporary: the Docker stack keeps homepage.frank.lab.io until the cutover
+    - homepage.frank.lab.io   # AdGuard rewrite to the gateway: `cluster_dns_names` in stacks.yml
   rules:
     - backendRefs:
         - name: homepage

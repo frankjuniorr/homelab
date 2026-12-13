@@ -42,9 +42,6 @@ services:
     networks:
       - internal
       - default
-{% if homepage_enabled | bool %}
-      - homepage   # lets the Homepage card status-check http://calm-web:8080
-{% endif %}
     security_opt:
       - no-new-privileges:true
     restart: unless-stopped
@@ -85,8 +82,3 @@ networks:
   internal:
     internal: true
   egress: {}
-{% if homepage_enabled | bool %}
-  homepage:
-    name: homepage_default
-    external: true
-{% endif %}

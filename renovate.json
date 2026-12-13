@@ -58,14 +58,6 @@
       "depNameTemplate": "nicolargo/glances"
     },
     {
-      "description": "Homepage Docker image version",
-      "customType": "regex",
-      "managerFilePatterns": ["/^stacks/group_vars/all/stacks\\.yml$/"],
-      "matchStrings": ["homepage_image_version:\\s*\"(?<currentValue>v[\\d.]+)\""],
-      "datasourceTemplate": "docker",
-      "depNameTemplate": "ghcr.io/gethomepage/homepage"
-    },
-    {
       "description": "Atuin sync server Docker image version",
       "customType": "regex",
       "managerFilePatterns": ["/^stacks/group_vars/all/stacks\\.yml$/"],

@@ -121,7 +121,6 @@ DOCKER_SERVICES=(
   "tailscale|tailscale|Subnet router (remote access)"
   "duplicati|duplicati|Encrypted off-site backup"
   "glances|glances|Host & container monitor"
-  "homepage|homepage|Start page / shortcuts"
   "atuin|atuin|Shell history sync server"
   "postgres|postgres|Central PostgreSQL (cluster apps)"
   "postgres|postgres-maint|PostgreSQL provisioning + daily dump"
