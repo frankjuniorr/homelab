@@ -44,7 +44,7 @@ Atuin is no longer a stack: it runs on Kubernetes (`k8s/atuin/`, `https://atuin.
 
 Helm chart in `k8s/calm/` (Argo CD app `k8s/apps/calm.yaml`, namespace `calm`), `https://calm-k8s.<domain>` — a temporary name: the `calm` compose stack above keeps running, keeps `calm.<domain>` and is still the one with the data. The cluster instance starts empty.
 
-- One `api` and one `web` pod; only `web` is behind the gateway. Version: `image.tag` in `values.yaml` (both images), independent of `calm_image_version`; not tracked by Renovate yet.
+- One `api` and one `web` pod; only `web` is behind the gateway. Version: `image.tag` in `values.yaml` (both images), independent of `calm_image_version`. The CALM repo's release workflow bumps it with a pull request it merges itself (major versions are left open); Renovate does not track it.
 - Stateless: items, lists and the tokens typed in the UI in the `calm` database of the `postgres` stack; pictures in the `calm` bucket of the `garage` stack. `/data` and `/tmp` are `emptyDir`.
 - Secrets (database URL, S3 endpoint and key, optional Discogs/Apify/Spotify values from the `vault_calm_*` keys): `just k8s-calm` writes `k8s/calm/secrets.sealed.yaml`; commit it. Run it again when any of those values or netuno's IP change.
 - The upload limit (64 MB) is enforced by nginx in the web pod; the HTTPRoute raises the request timeout to 300 s.

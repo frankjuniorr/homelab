@@ -6,7 +6,7 @@ image:
     repository: ghcr.io/frankjuniorr/calm-api
   web:
     repository: ghcr.io/frankjuniorr/calm-web
-  tag: "0.5.0"   # one version for both images (released together) — the only place to bump it
+  tag: "0.5.0"   # both images; bumped by the CALM release workflow
   pullPolicy: IfNotPresent
 
 # Temporary name while CALM on netuno keeps answering `calm.<domain>`. Changing it also means updating
