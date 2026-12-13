@@ -7,6 +7,15 @@
   "argocd": {
     "managerFilePatterns": ["/^k8s/(apps|bootstrap)/.+\\.yaml$/"]
   },
+  "packageRules": [
+    {
+      "description": "PostgreSQL major upgrades need a dump/restore: do them by hand",
+      "matchDatasources": ["docker"],
+      "matchPackageNames": ["postgres"],
+      "matchUpdateTypes": ["major"],
+      "enabled": false
+    }
+  ],
   "customManagers": [
     {
       "description": "Argo CD install manifest",
@@ -63,6 +72,14 @@
       "matchStrings": ["atuin_image_version:\\s*\"(?<currentValue>[\\d.]+)\""],
       "datasourceTemplate": "docker",
       "depNameTemplate": "ghcr.io/atuinsh/atuin"
+    },
+    {
+      "description": "PostgreSQL Docker image version",
+      "customType": "regex",
+      "managerFilePatterns": ["/^stacks/group_vars/all/stacks\\.yml$/"],
+      "matchStrings": ["postgres_image_version:\\s*\"(?<currentValue>[\\d.]+)\""],
+      "datasourceTemplate": "docker",
+      "depNameTemplate": "postgres"
     },
     {
       "description": "Caddy Docker image version",

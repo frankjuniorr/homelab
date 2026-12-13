@@ -1,0 +1,15 @@
+# Managed by Ansible (homelab/stacks, stack postgres) — do not edit by hand.
+# Anything not listed here is rejected before authentication.
+# TYPE  DATABASE  USER      ADDRESS          METHOD
+
+# inside the postgres container (docker exec)
+local   all       all                        trust
+# the stack's own compose network (postgres-maint: provisioning and dumps)
+host    all       all       samenet          scram-sha-256
+
+# Kubernetes nodes (pod traffic leaving the cluster is masqueraded to the node IP): each app only its own database
+{% for db in postgres_app_databases %}
+{% for node in groups['k8s_hosts'] %}
+host    {{ '%-9s' | format(db) }} {{ '%-9s' | format(db) }} {{ hostvars[node].ansible_host }}/32  scram-sha-256   # {{ node }}
+{% endfor %}
+{% endfor %}

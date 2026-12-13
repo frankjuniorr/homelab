@@ -15,6 +15,7 @@ duplicati_enabled: true
 glances_enabled: true
 homepage_enabled: true
 atuin_enabled: true
+postgres_enabled: true
 calm_enabled: true   # user app (early start of the user-apps phase)
 caddy_enabled: true
 
@@ -25,6 +26,7 @@ duplicati_image_version: "2.4.1"
 glances_image_version: "5.0.0-full"
 homepage_image_version: "v2.10.0"
 atuin_image_version: "18.28.0"
+postgres_image_version: "18.7"   # major upgrades need a dump/restore (Renovate majors are disabled)
 caddy_image_version: "2.11.9"
 calm_image_version: "0.4.0"          # shared by ghcr.io/frankjuniorr/calm-api and calm-web
 calm_sqlite_image_version: "3.55.0"  # keinos/sqlite3 — daily consistent dump sidecar
@@ -60,6 +62,12 @@ glances_container_port: 61208   # port inside the container (Homepage reaches it
 # Atuin sync server (bound to 127.0.0.1; reached through Caddy)
 atuin_ui_port: 8888
 atuin_open_registration: false   # registration closed after the first account; set true temporarily to add another client user
+
+# PostgreSQL — central server for the apps on the Kubernetes cluster (only the nodes may connect)
+postgres_port: 5432
+postgres_app_databases: [atuin]   # one database + user per app; each needs <NAME>_DB_PASSWORD in the stack env
+postgres_dump_time: "0230"   # HHMM local time of the daily dump (vzdump 03:00, Duplicati 04:00)
+postgres_dump_keep: 7        # number of daily dumps kept in /opt/stacks/postgres/backup
 
 # CALM — collections catalog (user app). web bound to 127.0.0.1; reached through Caddy. The api has no published port.
 calm_ui_port: 8090
@@ -118,6 +126,16 @@ docker_stacks:
     enabled: "{{ atuin_enabled }}"
     data_dirs: [config]
     data_owner: "1000"   # the image runs as uid/gid 1000
+  - name: postgres
+    enabled: "{{ postgres_enabled }}"
+    data_dirs: [data, conf, backup]
+    data_owner: "999"   # postgres uid in the image (server and maint container)
+    required_vars: [vault_postgres_superuser_password, vault_postgres_atuin_password]
+    env:
+      POSTGRES_PASSWORD: "{{ vault_postgres_superuser_password }}"
+      ATUIN_DB_PASSWORD: "{{ vault_postgres_atuin_password }}"
+    managed_templates:
+      - { src: pg_hba.conf.j2, dest: conf/pg_hba.conf }
   - name: calm
     enabled: "{{ calm_enabled }}"
     data_dirs: [data, backup]

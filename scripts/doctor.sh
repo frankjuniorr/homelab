@@ -123,6 +123,8 @@ DOCKER_SERVICES=(
   "glances|glances|Host & container monitor"
   "homepage|homepage|Start page / shortcuts"
   "atuin|atuin|Shell history sync server"
+  "postgres|postgres|Central PostgreSQL (cluster apps)"
+  "postgres|postgres-maint|PostgreSQL provisioning + daily dump"
   "calm|calm-web|CALM collections catalog (web)"
   "calm|calm-api|CALM collections catalog (api)"
   "calm|calm-dump|CALM daily SQLite dump"
@@ -189,6 +191,29 @@ if flag_enabled calm; then
   dump_rows+="calm,/opt/stacks/calm/backup,${dump_state//,/;}\n"
 else
   dump_rows+="calm,/opt/stacks/calm/backup,⚪ disabled\n"
+fi
+if flag_enabled postgres; then
+  if $DOCKER_OK; then
+    # every app database plus the roles file must have a recent dump
+    for item in $(awk -F'[][]' '/^postgres_app_databases:/ {gsub(/,/," ",$2); print $2}' "$FLAGS_FILE") globals; do
+      newest=$(ssh -q netuno "sudo -n find /opt/stacks/postgres/backup -maxdepth 1 -name '${item}-*' ! -name '*.tmp' -printf '%T@ %f\n' 2>/dev/null | sort -n | tail -1")
+      if [[ -z "$newest" ]]; then
+        dump_state="🔴 no dump found (check: docker logs postgres-maint)"
+      else
+        age_h=$(( ($(date +%s) - ${newest%%.*}) / 3600 ))
+        if (( age_h <= DUMP_MAX_AGE_HOURS )); then
+          dump_state="🟢 ${newest#* } (${age_h}h ago)"
+        else
+          dump_state="🔴 stale: ${newest#* } (${age_h}h ago > ${DUMP_MAX_AGE_HOURS}h) — check: docker logs postgres-maint"
+        fi
+      fi
+      dump_rows+="postgres (${item}),/opt/stacks/postgres/backup,${dump_state//,/;}\n"
+    done
+  else
+    dump_rows+="postgres,/opt/stacks/postgres/backup,❓ netuno unreachable\n"
+  fi
+else
+  dump_rows+="postgres,/opt/stacks/postgres/backup,⚪ disabled\n"
 fi
 echo -e "$dump_rows" | sed '/^$/d' | gum table $TABLE_STYLE --print --columns "Stack,Dump dir,Newest dump"
 
