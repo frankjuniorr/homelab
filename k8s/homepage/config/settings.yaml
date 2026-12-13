@@ -19,6 +19,10 @@ layout:
     icon: mdi-home-lightning-bolt
     style: row
     columns: 4
+  Cluster:
+    icon: mdi-kubernetes
+    style: row
+    columns: 3
   Rede:
     icon: mdi-lan
     style: row

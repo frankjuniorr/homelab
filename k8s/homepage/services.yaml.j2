@@ -78,6 +78,49 @@
         icon: tailscale
 {% endif %}
 
+# What runs on the cluster: `namespace` + `podSelector` show pod status and CPU/memory (read with the pod's ServiceAccount).
+- Cluster:
+    - Argo CD:
+        href: https://argocd.{{ homelab_domain }}
+        description: GitOps deploys
+        icon: argo-cd
+        namespace: argocd
+        podSelector: app.kubernetes.io/name
+{% if vault_homepage_argocd_token is defined %}
+        widget:
+          type: argocd
+          url: http://argocd-server.argocd.svc.cluster.local
+          key: {% raw %}"{{HOMEPAGE_VAR_ARGOCD_TOKEN}}"{% endraw %}
+
+          fields: [apps, synced, outOfSync, healthy]
+{% endif %}
+    - Atuin:
+        description: Shell history sync
+        icon: mdi-console
+        namespace: atuin
+        podSelector: app=atuin
+        siteMonitor: https://atuin.{{ homelab_domain }}/healthz
+    - Envoy Gateway:
+        description: HTTPS entry point
+        icon: mdi-gate
+        namespace: envoy-gateway-system
+        podSelector: app.kubernetes.io/name in (envoy,gateway-helm)
+    - cert-manager:
+        description: Certificates
+        icon: mdi-certificate
+        namespace: cert-manager
+        podSelector: app.kubernetes.io/instance=cert-manager
+    - MetalLB:
+        description: LAN addresses for the cluster
+        icon: mdi-ip-network
+        namespace: metallb-system
+        podSelector: app.kubernetes.io/name=metallb
+    - Sealed Secrets:
+        description: Encrypted secrets in Git
+        icon: mdi-key-variant
+        namespace: kube-system
+        podSelector: app.kubernetes.io/name=sealed-secrets
+
 - Rede:
     - Router:
         href: http://{{ router_ip }}

@@ -1,0 +1,23 @@
+# Changes on top of the upstream install manifest.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: argocd-cmd-params-cm
+data:
+  server.insecure: "true"   # TLS ends at the gateway; argocd-server answers plain HTTP inside the cluster
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: argocd-cm
+data:
+  accounts.homepage: apiKey   # Homepage widget: API token only, no password login (token in the vault)
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: argocd-rbac-cm
+data:
+  policy.csv: |
+    p, role:homepage, applications, get, */*, allow
+    g, homepage, role:homepage
