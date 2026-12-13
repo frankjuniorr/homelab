@@ -109,6 +109,15 @@
         showStats: true
         podSelector: app=atuin
         siteMonitor: https://atuin.{{ homelab_domain }}/healthz
+    - CALM:
+        href: https://calm-k8s.{{ homelab_domain }}
+        description: Collections catalog
+        icon: https://calm-k8s.{{ homelab_domain }}/favicon.svg
+        namespace: calm
+        app: calm
+        showStats: true
+        podSelector: app.kubernetes.io/name=calm
+        siteMonitor: https://calm-k8s.{{ homelab_domain }}/healthz
     - Envoy Gateway:
         description: HTTPS entry point
         icon: mdi-gate
