@@ -9,6 +9,7 @@ Runs from scripts/pre-commit.sh (installed by `just install-hooks`). Scans only 
   4. Literal credentials: `password|token|secret|api_key|authkey: <literal>` (Jinja/${}/vault_ references are fine).
   5. The REAL values stored in the encrypted vault/inventory (decrypted in memory with the vault password):
      if any appears in the staged diff, the commit is blocked. Needs ~/.config/homelab-iac/.vault_pass.
+  2b. Plain `kind: Secret` manifests under k8s/ (SealedSecret is fine).
   6. A personal blocklist of regexes (hostnames, e-mail, ...) read from ~/.config/homelab-iac/secrets-blocklist
      (one regex per line, `#` comments). It lives OUTSIDE the repo on purpose: the terms are the sensitive part.
 
@@ -167,6 +168,13 @@ def main():
             if re.search(rx, f):
                 problems.append((f, 0, f"forbidden file ({label})", ""))
 
+    # 2b. Kubernetes manifests: a plain Secret is only base64, never commit one (use a SealedSecret)
+    for f in files:
+        if f.startswith("k8s/") and f.endswith((".yaml", ".yml", ".json")):
+            blob = run("git", "show", f":{f}").stdout
+            if re.search(r"""(?m)^\s*(- )?["']?kind["']?\s*:\s*["']?Secret["']?\s*,?\s*$""", blob):
+                problems.append((f, 0, "plain Kubernetes Secret (seal it with kubeseal)", ""))
+
     secrets = vault_values()
     blocklist = load_blocklist()
 
@@ -180,7 +188,9 @@ def main():
                 problems.append((path, no, label, mask(m.group(0))))
         # 4. literal credential assignments
         m = LITERAL_CREDENTIAL.search(text)
-        if m and not any(h in text for h in SAFE_VALUE_HINTS):
+        # SealedSecret ciphertext is safe to publish: long base64 starting with "Ag"
+        sealed = m and path.startswith("k8s/") and re.match(r"Ag[A-Za-z0-9+/=]{100,}$", m.group("value"))
+        if m and not sealed and not any(h in text for h in SAFE_VALUE_HINTS):
             problems.append((path, no, "literal credential assignment", mask(m.group("value"))))
         # 5. real values from the encrypted vault
         for s in secrets:

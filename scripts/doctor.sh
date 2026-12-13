@@ -155,6 +155,14 @@ else
   gum style --foreground "$COLOR_ERROR" "🔴 Cluster unreachable (is indra up and K3s installed?)"
 fi
 
+subheader "🐙 Argo CD applications"
+argo_rows=$(ssh -q indra "sudo -n k3s kubectl -n argocd get applications --no-headers 2>/dev/null" | awk '{print $1 "," $2 "," $3}')
+if [ -n "$argo_rows" ]; then
+  echo "$argo_rows" | gum table $TABLE_STYLE --print --columns "Application,Sync,Health"
+else
+  gum style --foreground "$COLOR_ERROR" "🔴 No Argo CD applications found"
+fi
+
 # Backup freshness: Duplicati only copies what the dump sidecars write, so a silently failing dump
 # would leave the off-site backup without a fresh database. Alert when the newest dump is too old.
 DUMP_MAX_AGE_HOURS=26   # daily dump at 02:30 + slack

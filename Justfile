@@ -60,6 +60,14 @@ deploy-infra: secrets-encrypt init
 deploy-k8s: secrets-encrypt
     cd infra && {{ansible_cmd}} main.yaml --tags "k3s"
 
+# Bootstrap do Argo CD e do app raiz (só na primeira vez; depois o Argo se atualiza sozinho pelo Git).
+# Para testar um branch: just deploy-argocd <branch>
+deploy-argocd revision="main":
+    KUBECONFIG="$HOME/.kube/homelab.yaml" kubectl apply --server-side --force-conflicts -k k8s/argocd
+    KUBECONFIG="$HOME/.kube/homelab.yaml" kubectl wait --for=condition=Established crd/applications.argoproj.io --timeout=120s
+    KUBECONFIG="$HOME/.kube/homelab.yaml" kubectl -n argocd rollout status deployment/argocd-server --timeout=600s
+    sed 's|targetRevision: main|targetRevision: {{revision}}|' k8s/bootstrap/root.yaml | KUBECONFIG="$HOME/.kube/homelab.yaml" kubectl apply -f -
+
 # Atualiza o campo Notes das VMs no Proxmox (não precisa de sudo local)
 deploy-notes: secrets-encrypt
     cd infra && {{ansible_cmd}} main.yaml --tags "notes"

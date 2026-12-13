@@ -1,7 +1,18 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
   "extends": ["config:recommended"],
+  "argocd": {
+    "managerFilePatterns": ["/^k8s/(apps|bootstrap)/.+\\.yaml$/"]
+  },
   "customManagers": [
+    {
+      "description": "Argo CD install manifest",
+      "customType": "regex",
+      "managerFilePatterns": ["/^k8s/argocd/kustomization\\.yaml$/"],
+      "matchStrings": ["argoproj/argo-cd/(?<currentValue>v[\\d.]+)/manifests"],
+      "datasourceTemplate": "github-releases",
+      "depNameTemplate": "argoproj/argo-cd"
+    },
     {
       "description": "AdGuard Home Docker image version",
       "customType": "regex",
