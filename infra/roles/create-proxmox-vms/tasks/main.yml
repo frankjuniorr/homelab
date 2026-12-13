@@ -2,16 +2,35 @@
 # Main Orchestrator for VM management
 # Separation of responsibilities by task file
 
+- name: "Check which cloud-init VMs are missing"
+  ansible.builtin.command: "qm status {{ hostvars[item].proxmox_vm_id }}"
+  loop: "{{ groups['ubuntu_vms'] }}"
+  loop_control:
+    label: "{{ hostvars[item].proxmox_vm_name }}"
+  register: ubuntu_vm_status
+  failed_when: false
+  changed_when: false
+  when: inventory_hostname in groups['proxmox_nodes']
+  tags:
+    - proxmox-init
+    - vms
+
 - name: "Step 1: Customize Ubuntu Cloud Image"
   ansible.builtin.include_tasks: 1-prepare-image.yml
-  when: inventory_hostname in groups['proxmox_nodes']
+  when:
+    - inventory_hostname in groups['proxmox_nodes']
+    # image and template are only needed when there is a VM to clone
+    - ubuntu_vm_status.results | selectattr('rc', 'ne', 0) | list | length > 0
   tags:
     - proxmox-init
     - vms
 
 - name: "Step 2: Create Cloud Init VM Template"
   ansible.builtin.include_tasks: 2-create-template.yml
-  when: inventory_hostname in groups['proxmox_nodes']
+  when:
+    - inventory_hostname in groups['proxmox_nodes']
+    # image and template are only needed when there is a VM to clone
+    - ubuntu_vm_status.results | selectattr('rc', 'ne', 0) | list | length > 0
   tags:
     - proxmox-init
     - vms
@@ -31,14 +50,3 @@
     - vms
     - haos-config
     - haos-addons
-
-- name: "Step 5: Write Proxmox Notes for VMs"
-  ansible.builtin.include_role:
-    name: proxmox-write-notes
-  vars:
-    proxmox_guest_group: "{{ groups['vms_all'] }}"
-    proxmox_guest_type: "vm"
-  when: inventory_hostname in groups['proxmox_nodes']
-  tags:
-    - proxmox-init
-    - vms

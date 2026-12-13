@@ -1,0 +1,37 @@
+---
+# Text shown in the Proxmox "Notes" panel of each VM, keyed by inventory name.
+# Public repository: descriptions only — IPs, users and sizing come from the inventory.
+notes_repo_url: "https://github.com/frankjuniorr/homelab"
+# Proxmox strips width/style from <img>, so every icon URL must already serve a small (64 px) image.
+
+proxmox_guest_notes:
+  netuno:
+    role: "Docker host"
+    icon: "https://img.icons8.com/color/64/docker.png"
+    os: "Ubuntu 24.04 LTS"
+    description: "Runs the docker-compose stacks of the homelab. It is also the LAN DNS server and the Tailscale subnet router."
+    services: [AdGuard Home, Tailscale, Duplicati, Glances, Homepage, Atuin, CALM, Caddy]
+  terra:
+    role: "Home Assistant"
+    icon: "https://avatars.githubusercontent.com/u/13844975?s=64&v=4"
+    os: "Home Assistant OS"
+    description: "Home automation. Its apps and configuration.yaml are managed by the infra layer."
+    services: [Home Assistant, File editor, Samba share, Terminal & SSH]
+  indra:
+    role: "Kubernetes control plane"
+    icon: "https://img.icons8.com/color/64/kubernetes.png"
+    os: "Ubuntu 24.04 LTS"
+    description: "Control plane node of the K3s cluster."
+    services: []
+  ganesha:
+    role: "Kubernetes worker"
+    icon: "https://img.icons8.com/color/64/kubernetes.png"
+    os: "Ubuntu 24.04 LTS"
+    description: "Worker node of the K3s cluster."
+    services: []
+  lakshmi:
+    role: "Kubernetes worker"
+    icon: "https://img.icons8.com/color/64/kubernetes.png"
+    os: "Ubuntu 24.04 LTS"
+    description: "Worker node of the K3s cluster."
+    services: []

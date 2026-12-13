@@ -1,10 +1,30 @@
-# Notes for {{ proxmox_vm_user }}
+{% set vm = hostvars[note_host] %}
+{% set info = proxmox_guest_notes[note_host] %}
+# {{ note_host }} — {{ info.role }}
 
-{% if note_icon_url %}![Icon]({{ note_icon_url }})
+![{{ info.role }}]({{ info.icon }})
+
+{{ info.description }}
+
+| Item | Value |
+|---|---|
+| VM ID | {{ vm.proxmox_vm_id }} |
+| OS | {{ info.os }} |
+| IP | {{ vm.ansible_host }} |
+| vCPU | {{ vm.proxmox_cpu }} |
+| RAM | {{ (vm.proxmox_memory | int / 1024) | round(1) }} GB |
+| Disk | {{ vm.proxmox_vm_disk_size | regex_replace('G$', ' GB') }} |
+| SSH | `ssh {{ note_host }}` (user `{{ vm.vm_user | default(vm.ansible_user) }}`) |
+| Tags | {{ vm.proxmox_vm_tags }} |
+| Backup | {{ 'Not in vzdump: rebuilt by Ansible + Git' if note_host in groups['k8s_hosts'] | default([]) else 'Daily vzdump' }} |
+
+{% if info.services %}
+## Services
+
+{% for service in info.services %}
+- {{ service }}
+{% endfor %}
+
 {% endif %}
-- **Operating System:** {{ proxmox_os | default('Ubuntu') }}
-- **CPU:** {{ proxmox_cpu }} vCPUs
-- **Memory:** {{ (proxmox_memory | int / 1024) | round(1) }} GB
-- **Disk:** {{ proxmox_vm_disk_size }}
-
-*Created by Homelab-iac Project*
+---
+Managed by [homelab]({{ notes_repo_url }}): `just deploy-notes` rewrites this text, so manual edits are lost.

@@ -6,7 +6,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 `homelab` is a **monorepo** (public on GitHub) that provisions and runs a personal homelab on **Proxmox**: Ansible creates the VMs, docker-compose stacks run the services. It replaces the former `homelab-iac` and `homelab-deploys` repos (archived).
 
-**Current scope = Phase 1 (Foundation) + the early start of the user-apps phase** (first app: CALM; more user apps will come soon, as compose stacks on `netuno`). The other later phases (PostgreSQL/Garage consolidation into compose, media/cloud, Kubernetes + GitOps, monitoring) are re-introduced gradually, **one phase at a time**. Do not add code for phases that are not being implemented.
+**Current scope = Phase 1 (Foundation) + the early start of the user-apps phase + the start of the Kubernetes phase** (cluster VMs only so far: no K3s, no `k8s/` yet) (first app: CALM; more user apps will come soon, as compose stacks on `netuno`). The other later phases (PostgreSQL/Garage consolidation into compose, media/cloud, Kubernetes + GitOps, monitoring) are re-introduced gradually, **one phase at a time**. Do not add code for phases that are not being implemented.
 
 ```
 infra/    →  stacks/    →  (k8s/ — Phase 5, not present yet)
@@ -39,6 +39,7 @@ just init              # Hook + dependency check + Galaxy collections + local SS
 # Deploy
 just deploy            # infra → stacks
 just deploy-infra      # VMs, daily vzdump job, Docker on netuno (template 900 is deleted at the end)
+just deploy-notes      # rewrite the Proxmox Notes of the VMs (also part of deploy-infra)
 just deploy-ha-config   # push the managed Home Assistant configuration.yaml (validate, rollback, restart core)
 just deploy-ha-addons # install/configure/start the HA apps in `haos_addons` (File editor, Samba, Terminal & SSH); also in deploy-infra
 just mount-ha          # mount the HA Samba share `config` at ~/mnt/haos (CIFS + fstab automount, needs sudo)
@@ -58,7 +59,8 @@ just plugin off        # disable the aesthetic output plugin to see raw Ansible 
 
 ## Shared inventory (`shared/hosts.yaml`)
 
-- Hosts: `proxmox`, `netuno` (Docker VM), `terra` (Home Assistant OS VM); IPs live in the inventory. Groups: `proxmox_nodes`, `docker_hosts`, `haos_hosts`, `ubuntu_vms`, `vms_all`.
+- Hosts: `proxmox`, `netuno` (Docker VM), `terra` (Home Assistant OS VM), `indra` (K8s control plane), `ganesha` and `lakshmi` (K8s workers); IPs live in the inventory. Groups: `proxmox_nodes`, `docker_hosts`, `haos_hosts`, `k8s_masters`, `k8s_workers`, `k8s_hosts`, `ubuntu_vms`, `vms_all`.
+- Every VM gets a Proxmox "Notes" text (role `proxmox-write-notes`; descriptions in its `defaults`, keyed by inventory name). **A new VM needs an entry there.**
 - **Single source of truth for IPs/VM sizing.** The stacks read it (e.g. `haos_ip` is derived from `hostvars['terra'].ansible_host`).
 - Always encrypted in Git. `shared/hosts.sample.yaml` mirrors the structure with empty values — keep them in sync.
 
@@ -67,14 +69,14 @@ just plugin off        # disable the aesthetic output plugin to see raw Ansible 
 | Resource | Scheme |
 |---|---|
 | VMs / future LXC | Solar-system planets (Portuguese): `netuno` (Docker VM), `terra` (Home Assistant). Free: `mercurio`, `venus`, `marte`, `jupiter`, `saturno`, `urano` |
-| K8s nodes (future) | masters: major Hindu gods (Indra, Brahma, Varuna); workers: minor gods (Ganesha, Lakshmi, Krishna) |
+| K8s nodes | masters: major Hindu gods (Indra, Brahma, Varuna); workers: minor gods (Ganesha, Lakshmi, Krishna) |
 
 VM inventory keys (and SSH aliases) are their planet names (`netuno`, `terra`), matching `proxmox_vm_name`; the role stays in the group names (`docker_hosts`, `haos_hosts`). Never name the Docker VM's Linux user `docker` (clashes with the `docker` group).
 
 ## Ansible Conventions
 
 - Task names: double quotes, English. Inventory: YAML only. Prefer native modules over `shell`/`command`. Roles must be idempotent. `gather_facts: false` by default.
-- Tags: `proxmox-init`, `deploy-infra`, `vms`, `vzdump`, `haos-addons`, `haos-mount`, `docker`, `docker-stacks` (+ stack name), `destroy-infra`, `update-all`, `update-guests`, `update-proxmox`.
+- Tags: `proxmox-init`, `deploy-infra`, `vms`, `vzdump`, `haos-addons`, `haos-mount`, `docker`, `docker-stacks` (+ stack name), `notes`, `destroy-infra`, `update-all`, `update-guests`, `update-proxmox`.
 - Never run `ansible-playbook` directly unless debugging; use `just`.
 
 ## Secrets Management

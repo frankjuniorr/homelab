@@ -71,6 +71,48 @@ all:
       vault_haos_samba_username: ""
       vault_haos_samba_password: ""
 
+    ############# VMs: Kubernetes cluster (K3s): 1 control plane + 2 workers. Left out of vzdump (rebuilt by Ansible + Git).
+    indra:
+      ansible_host: ""
+      ansible_user: "indra"
+      root_password: "{{ hostvars['netuno']['root_password'] }}"
+      vm_user: "indra"
+      vm_user_passwd: "{{ hostvars['netuno']['vm_user_passwd'] }}"
+
+      proxmox_vm_id:
+      proxmox_cpu: 2
+      proxmox_vm_name: "indra"
+      proxmox_memory: 4096
+      proxmox_vm_disk_size: "32G"
+      proxmox_vm_tags: ""            # comma-separated: k8s plus the node role
+
+    ganesha:
+      ansible_host: ""
+      ansible_user: "ganesha"
+      root_password: "{{ hostvars['netuno']['root_password'] }}"
+      vm_user: "ganesha"
+      vm_user_passwd: "{{ hostvars['netuno']['vm_user_passwd'] }}"
+
+      proxmox_vm_id:
+      proxmox_cpu: 2
+      proxmox_vm_name: "ganesha"
+      proxmox_memory: 6144
+      proxmox_vm_disk_size: "32G"
+      proxmox_vm_tags: ""            # comma-separated: k8s plus the node role
+
+    lakshmi:
+      ansible_host: ""
+      ansible_user: "lakshmi"
+      root_password: "{{ hostvars['netuno']['root_password'] }}"
+      vm_user: "lakshmi"
+      vm_user_passwd: "{{ hostvars['netuno']['vm_user_passwd'] }}"
+
+      proxmox_vm_id:
+      proxmox_cpu: 2
+      proxmox_vm_name: "lakshmi"
+      proxmox_memory: 6144
+      proxmox_vm_disk_size: "32G"
+      proxmox_vm_tags: ""            # comma-separated: k8s plus the node role
 
 #####################################################################
 #  Hosts Groups
@@ -92,10 +134,26 @@ all:
       hosts:
         terra:
 
+    # Kubernetes nodes
+    k8s_masters:
+      hosts:
+        indra:
+
+    k8s_workers:
+      hosts:
+        ganesha:
+        lakshmi:
+
+    k8s_hosts:
+      children:
+        k8s_masters:
+        k8s_workers:
+
     # Ubuntu VMs (cloned from the cloud-init template)
     ubuntu_vms:
       children:
         docker_hosts:
+        k8s_hosts:
 
     # All VMs
     vms_all:

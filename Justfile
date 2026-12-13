@@ -56,6 +56,10 @@ deploy-infra: secrets-encrypt init
     cd infra && {{ansible_cmd}} main.yaml --tags "proxmox-init,deploy-infra"
     cd infra && {{ansible_cmd}} main.yaml --tags "post-deploy"
 
+# Atualiza o campo Notes das VMs no Proxmox (não precisa de sudo local)
+deploy-notes: secrets-encrypt
+    cd infra && {{ansible_cmd}} main.yaml --tags "notes"
+
 # Empurra só o configuration.yaml gerenciado para o Home Assistant (valida; reverte se falhar; reinicia o core)
 deploy-ha-config:
     cd infra && {{ansible_cmd}} main.yaml --tags "haos-config"

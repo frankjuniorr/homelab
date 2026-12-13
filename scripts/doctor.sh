@@ -57,7 +57,7 @@ fi
 
 # --- 2. Guest Services & Reachability ---
 header "🌐 GLOBAL SERVICES STATUS"
-ALL_HOSTS=("root@proxmox" "netuno")
+ALL_HOSTS=("root@proxmox" "netuno" "indra" "ganesha" "lakshmi")
 service_data=""
 for host in "${ALL_HOSTS[@]}"; do
   display_name=$(echo "$host" | sed 's/root@//')
@@ -195,7 +195,7 @@ fi
 # --- 6. Local Configuration ---
 header "⚙️ LOCAL CONFIGURATION"
 subheader "📝 /etc/hosts (Nodes)"
-grep -E "proxmox|netuno|terra" /etc/hosts | awk '{print $1 "," $2}' | gum table $TABLE_STYLE --print --columns "IP,Hostname"
+grep -E "proxmox|netuno|terra|indra|ganesha|lakshmi" /etc/hosts | awk '{print $1 "," $2}' | gum table $TABLE_STYLE --print --columns "IP,Hostname"
 
 subheader "🔒 Local SSH Configuration (~/.ssh/config)"
 if [ -f ~/.ssh/config ]; then
