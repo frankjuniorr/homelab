@@ -2,7 +2,7 @@
 # Sources are mounted READ-ONLY under /source; local destination under /backups.
 #
 # Web UI bound to 127.0.0.1:{{ duplicati_ui_port }}, exposed to the LAN only through Caddy (https://duplicati.{{ homelab_domain }}).
-# WEBSERVICE_ALLOWED_HOSTNAMES: Duplicati rejects unknown Host headers — the Caddy name + the container name (Homepage status check).
+# WEBSERVICE_ALLOWED_HOSTNAMES: Duplicati rejects unknown Host headers — the Caddy name + the container name (former Homepage status check).
 # The backup job itself is created by hand in the UI: see the runbook in stacks/CLAUDE.md ("Duplicati job runbook").
 # Caveat: Duplicati does not take consistent database dumps. Each SQLite/DB stack dumps into a folder under /opt/stacks
 # (e.g. calm/backup) and the job reads the dump; never back up live database files (calm.db, -wal, -shm).

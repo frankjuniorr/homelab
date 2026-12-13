@@ -13,7 +13,6 @@ adguard_enabled: true
 tailscale_enabled: true
 duplicati_enabled: true
 glances_enabled: true
-homepage_enabled: true
 atuin_enabled: true
 postgres_enabled: true
 calm_enabled: true   # user app (early start of the user-apps phase)
@@ -24,7 +23,6 @@ adguard_image_version: "v1.0.2"
 tailscale_image_version: "v1.106.5"
 duplicati_image_version: "2.4.1"
 glances_image_version: "5.0.0-full"
-homepage_image_version: "v2.10.0"
 atuin_image_version: "18.28.0"
 postgres_image_version: "18.7"   # major upgrades need a dump/restore (Renovate majors are disabled)
 caddy_image_version: "2.11.9"
@@ -49,19 +47,19 @@ haos_ip: "{{ hostvars['terra'].ansible_host }}"   # single source of truth: shar
 
 # Names already served by the Kubernetes cluster: AdGuard rewrites them to the gateway instead of netuno
 cluster_gateway_ip: 192.168.1.240
-cluster_dns_names: [homepage-k8s]   # temporary name of the Homepage pilot
+cluster_dns_names: [homepage]
 
 # Tailscale (Subnet Router)
 tailscale_hostname: homelab-router
 tailscale_advertise_routes: "192.168.1.0/24"
 tailscale_tag: "tag:homelab"
 
-# Duplicati (bound to 127.0.0.1; reached through Caddy; Homepage reaches it over duplicati_default)
+# Duplicati (bound to 127.0.0.1; reached through Caddy)
 duplicati_ui_port: 8200
 
 # Glances (bound to 127.0.0.1; reached through Caddy)
 glances_ui_port: 61208
-glances_container_port: 61208   # port inside the container (Homepage reaches it over glances_default)
+glances_container_port: 61208   # port inside the container
 
 # Atuin sync server (bound to 127.0.0.1; reached through Caddy)
 atuin_ui_port: 8888
@@ -78,13 +76,9 @@ calm_ui_port: 8090
 calm_dump_time: "0230"   # HHMM local time of the daily consistent SQLite dump (vzdump 03:00, Duplicati 04:00)
 calm_dump_keep: 7        # number of daily dumps kept in /opt/stacks/calm/backup
 
-# Homepage (bound to 127.0.0.1; reached through Caddy). 3000 is taken by AdGuard.
-homepage_ui_port: 3001
+# Homepage (runs on the cluster, k8s/homepage) — values used by `just k8s-homepage`
 router_ip: "192.168.1.1"   # LAN router, shortcut only
 homepage_localhost_name: omarchy   # hostname of the control machine (Homepage section "Homelab localhost - <name>")
-homepage_weather_label: Recife   # weather widget (city level)
-homepage_weather_latitude: -8.05
-homepage_weather_longitude: -34.88
 
 # Caddy (reverse proxy + TLS) — upstream ports are the *_ui_port vars above; Proxmox :8006 is fixed in the Caddyfile
 # HA 2026.11+ serves the UI on :80; :8123 only 307-redirects to http://<host>/ (proxying it makes a redirect loop)
@@ -113,19 +107,6 @@ docker_stacks:
       SETTINGS_ENCRYPTION_KEY: "{{ vault_duplicati_settings_key }}"
   - name: glances
     enabled: "{{ glances_enabled }}"
-  - name: homepage
-    enabled: "{{ homepage_enabled }}"
-    data_dirs: [config]
-    required_vars: [vault_homepage_vps_links, vault_adguard_admin_password]
-    env:   # compose reads .env; the optional widget secrets are only defined when set in the vault
-      ADGUARD_PASSWORD: "{{ vault_adguard_admin_password }}"
-      PROXMOX_TOKEN_SECRET: "{{ homepage_proxmox_token_secret }}"
-      HA_TOKEN: "{{ vault_homepage_ha_token | default('') }}"
-    managed_templates:   # re-rendered on every run; the container restarts when they change
-      - { src: services.yaml.j2, dest: config/services.yaml, mode: "0600" }
-      - { src: settings.yaml.j2, dest: config/settings.yaml }
-      - { src: widgets.yaml.j2, dest: config/widgets.yaml }
-      - { src: docker.yaml.j2, dest: config/docker.yaml }
   - name: atuin
     enabled: "{{ atuin_enabled }}"
     data_dirs: [config]
