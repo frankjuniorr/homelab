@@ -1,0 +1,101 @@
+---
+# Installs the official K3s binary (checksum verified) and our own systemd unit — no `curl | sh`.
+# Hosts in `k8s_masters` run the server, the others run the agent. The masters' play must run first:
+# it publishes the join token as a fact.
+- name: "Define the K3s role of this node"
+  ansible.builtin.set_fact:
+    k3s_mode: "{{ 'server' if inventory_hostname in groups['k8s_masters'] else 'agent' }}"
+
+- name: "Download the K3s binary"
+  ansible.builtin.get_url:
+    url: "https://github.com/k3s-io/k3s/releases/download/{{ k3s_version | replace('+', '%2B') }}/k3s"
+    checksum: "sha256:https://github.com/k3s-io/k3s/releases/download/{{ k3s_version | replace('+', '%2B') }}/sha256sum-amd64.txt"
+    dest: /usr/local/bin/k3s
+    owner: root
+    group: root
+    mode: "0755"
+  register: k3s_binary
+
+- name: "Create the K3s configuration directory"
+  ansible.builtin.file:
+    path: /etc/rancher/k3s
+    state: directory
+    mode: "0755"
+
+- name: "Write the join token (agents)"
+  ansible.builtin.copy:
+    content: "{{ hostvars[groups['k8s_masters'][0]].k3s_join_token }}"
+    dest: /etc/rancher/k3s/token
+    mode: "0600"
+  no_log: true
+  register: k3s_token_file
+  when: k3s_mode == 'agent'
+
+- name: "Write the K3s configuration"
+  ansible.builtin.template:
+    src: config.yaml.j2
+    dest: /etc/rancher/k3s/config.yaml
+    mode: "0600"
+  register: k3s_config
+
+- name: "Install the K3s systemd unit"
+  ansible.builtin.template:
+    src: k3s.service.j2
+    dest: "/etc/systemd/system/{{ 'k3s' if k3s_mode == 'server' else 'k3s-agent' }}.service"
+    mode: "0644"
+  register: k3s_unit
+
+- name: "Enable and start K3s (restart when binary, config, token or unit changed)"
+  ansible.builtin.systemd_service:
+    name: "{{ 'k3s' if k3s_mode == 'server' else 'k3s-agent' }}"
+    enabled: true
+    daemon_reload: "{{ k3s_unit is changed }}"
+    state: >-
+      {{ 'restarted' if (k3s_binary is changed or k3s_config is changed or k3s_unit is changed
+      or k3s_token_file is changed) else 'started' }}
+
+- name: "Server: join token, kubectl and kubeconfig"
+  when: k3s_mode == 'server'
+  block:
+    - name: "Link kubectl to K3s"
+      ansible.builtin.file:
+        src: /usr/local/bin/k3s
+        dest: /usr/local/bin/kubectl
+        state: link
+
+    - name: "Read the join token"
+      ansible.builtin.slurp:
+        src: /var/lib/rancher/k3s/server/node-token
+      register: k3s_node_token
+      no_log: true
+
+    - name: "Publish the join token for the agents"
+      ansible.builtin.set_fact:
+        k3s_join_token: "{{ k3s_node_token.content | b64decode | trim }}"
+      no_log: true
+
+    - name: "Read the admin kubeconfig"
+      ansible.builtin.slurp:
+        src: /etc/rancher/k3s/k3s.yaml
+      register: k3s_admin_kubeconfig
+      no_log: true
+
+    - name: "Create ~/.kube on the control machine"
+      ansible.builtin.file:
+        path: "{{ k3s_kubeconfig_dest | dirname }}"
+        state: directory
+        mode: "0700"
+      delegate_to: localhost
+      become: false
+
+    - name: "Save the kubeconfig on the control machine"
+      ansible.builtin.copy:
+        content: >-
+          {{ k3s_admin_kubeconfig.content | b64decode
+          | replace('127.0.0.1', ansible_host)
+          | regex_replace('(?m)^(\s*-?\s*(?:name|cluster|user|current-context)): default$', '\1: homelab') }}
+        dest: "{{ k3s_kubeconfig_dest }}"
+        mode: "0600"
+      delegate_to: localhost
+      become: false
+      no_log: true

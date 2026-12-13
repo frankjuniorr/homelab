@@ -56,6 +56,10 @@ deploy-infra: secrets-encrypt init
     cd infra && {{ansible_cmd}} main.yaml --tags "proxmox-init,deploy-infra"
     cd infra && {{ansible_cmd}} main.yaml --tags "post-deploy"
 
+# Instala/atualiza o K3s nos nós do cluster (também roda no deploy-infra; não precisa de sudo local)
+deploy-k8s: secrets-encrypt
+    cd infra && {{ansible_cmd}} main.yaml --tags "k3s"
+
 # Atualiza o campo Notes das VMs no Proxmox (não precisa de sudo local)
 deploy-notes: secrets-encrypt
     cd infra && {{ansible_cmd}} main.yaml --tags "notes"

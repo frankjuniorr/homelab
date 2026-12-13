@@ -73,6 +73,15 @@
       "matchStrings": ["calm_sqlite_image_version:\\s*\"(?<currentValue>[\\d.]+)\""],
       "datasourceTemplate": "docker",
       "depNameTemplate": "keinos/sqlite3"
+    },
+    {
+      "description": "K3s release installed on the cluster nodes",
+      "customType": "regex",
+      "managerFilePatterns": ["/^infra/roles/k3s/defaults/main\\.yml$/"],
+      "matchStrings": ["k3s_version:\\s*\"(?<currentValue>v[\\d.]+\\+k3s\\d+)\""],
+      "datasourceTemplate": "github-releases",
+      "depNameTemplate": "k3s-io/k3s",
+      "versioningTemplate": "regex:^v(?<major>\\d+)\\.(?<minor>\\d+)\\.(?<patch>\\d+)\\+k3s(?<build>\\d+)$"
     }
   ]
 }

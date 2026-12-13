@@ -109,6 +109,47 @@
         - docker
 
 ##############################################
+# K3s: the control plane first (it publishes the join token), then the workers
+##############################################
+- name: "Install the K3s control plane"
+  hosts: k8s_masters
+  become: true
+  gather_facts: false
+
+  roles:
+    - role: k3s
+      tags:
+        - deploy-infra
+        - k3s
+
+- name: "Join the K3s workers"
+  hosts: k8s_workers
+  become: true
+  gather_facts: false
+
+  roles:
+    - role: k3s
+      tags:
+        - deploy-infra
+        - k3s
+
+- name: "Wait for every K3s node to be Ready"
+  hosts: k8s_masters
+  become: true
+  gather_facts: false
+
+  tasks:
+    - name: "Wait for the nodes to be Ready"
+      ansible.builtin.command: "k3s kubectl wait --for=condition=Ready node/{{ item }} --timeout=300s"
+      loop: "{{ groups['k8s_hosts'] }}"
+      register: node_ready
+      until: node_ready.rc == 0
+      retries: 10
+      delay: 10
+      changed_when: false
+      tags: ["deploy-infra", "k3s"]
+
+##############################################
 # Post-Deploy Cleanup
 ##############################################
 - name: "Post-deploy cleanup: delete cloud-init template VM"

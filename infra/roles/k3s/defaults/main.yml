@@ -1,0 +1,9 @@
+---
+# K3s release (tracked by Renovate). Changing it re-downloads the binary and restarts the service.
+k3s_version: "v1.37.3+k3s1"
+
+# Traefik and ServiceLB are replaced by Envoy Gateway and MetalLB (GitOps).
+k3s_disabled_components: [traefik, servicelb]
+
+# Kubeconfig written on the control machine (outside the repo); your ~/.kube/config is not touched.
+k3s_kubeconfig_dest: "{{ lookup('ansible.builtin.env', 'HOME') }}/.kube/homelab.yaml"
