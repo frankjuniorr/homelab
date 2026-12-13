@@ -14,6 +14,13 @@
       "matchPackageNames": ["postgres"],
       "matchUpdateTypes": ["major"],
       "enabled": false
+    },
+    {
+      "description": "Garage major upgrades have their own migration steps: do them by hand",
+      "matchDatasources": ["docker"],
+      "matchPackageNames": ["dxflrs/garage"],
+      "matchUpdateTypes": ["major"],
+      "enabled": false
     }
   ],
   "customManagers": [
@@ -64,6 +71,22 @@
       "matchStrings": ["postgres_image_version:\\s*\"(?<currentValue>[\\d.]+)\""],
       "datasourceTemplate": "docker",
       "depNameTemplate": "postgres"
+    },
+    {
+      "description": "Garage Docker image version",
+      "customType": "regex",
+      "managerFilePatterns": ["/^stacks/group_vars/all/stacks\\.yml$/"],
+      "matchStrings": ["garage_image_version:\\s*\"(?<currentValue>v[\\d.]+)\""],
+      "datasourceTemplate": "docker",
+      "depNameTemplate": "dxflrs/garage"
+    },
+    {
+      "description": "rclone image used by the Garage backup sidecar",
+      "customType": "regex",
+      "managerFilePatterns": ["/^stacks/group_vars/all/stacks\\.yml$/"],
+      "matchStrings": ["garage_rclone_image_version:\\s*\"(?<currentValue>[\\d.]+)\""],
+      "datasourceTemplate": "docker",
+      "depNameTemplate": "rclone/rclone"
     },
     {
       "description": "Caddy Docker image version",

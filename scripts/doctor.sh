@@ -123,6 +123,8 @@ DOCKER_SERVICES=(
   "glances|glances|Host & container monitor"
   "postgres|postgres|Central PostgreSQL (cluster apps)"
   "postgres|postgres-maint|PostgreSQL provisioning + daily dump"
+  "garage|garage|S3 object storage (cluster apps)"
+  "garage|garage-backup|Garage daily bucket mirror"
   "calm|calm-web|CALM collections catalog (web)"
   "calm|calm-api|CALM collections catalog (api)"
   "calm|calm-dump|CALM daily SQLite dump"
@@ -213,7 +215,37 @@ if flag_enabled postgres; then
 else
   dump_rows+="postgres,/opt/stacks/postgres/backup,⚪ disabled\n"
 fi
+if flag_enabled garage; then
+  if $DOCKER_OK; then
+    # the sidecar touches last-success after each complete mirror (the mirrored files themselves rarely change)
+    newest=$(ssh -q netuno "sudo -n find /opt/stacks/garage/backup -maxdepth 1 -name 'last-success' -printf '%T@' 2>/dev/null")
+    if [[ -z "$newest" ]]; then
+      dump_state="🔴 never mirrored (check: docker logs garage-backup)"
+    else
+      age_h=$(( ($(date +%s) - ${newest%%.*}) / 3600 ))
+      if (( age_h <= DUMP_MAX_AGE_HOURS )); then
+        dump_state="🟢 mirrored ${age_h}h ago"
+      else
+        dump_state="🔴 stale: mirrored ${age_h}h ago > ${DUMP_MAX_AGE_HOURS}h — check: docker logs garage-backup"
+      fi
+    fi
+  else
+    dump_state="❓ netuno unreachable"
+  fi
+  dump_rows+="garage,/opt/stacks/garage/backup,${dump_state//,/;}\n"
+else
+  dump_rows+="garage,/opt/stacks/garage/backup,⚪ disabled\n"
+fi
 echo -e "$dump_rows" | sed '/^$/d' | gum table $TABLE_STYLE --print --columns "Stack,Dump dir,Newest dump"
+
+# The S3 port is restricted by host rules (unit garage-port-firewall); without them it is open to the LAN
+if flag_enabled garage && $DOCKER_OK; then
+  if ssh -q netuno "sudo -n iptables -t raw -S PREROUTING 2>/dev/null | grep -q GARAGE-PORT"; then
+    gum style --foreground "$COLOR_SUCCESS" "🟢 Garage S3 port restricted to the cluster nodes"
+  else
+    gum style --foreground "$COLOR_ERROR" "🔴 Garage S3 port NOT restricted (check: systemctl status garage-port-firewall)"
+  fi
+fi
 
 # Services living in their own VM / on the hypervisor (not docker, no feature flag)
 subheader "🖥️ VM & host services"

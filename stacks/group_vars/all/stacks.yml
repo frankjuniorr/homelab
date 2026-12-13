@@ -14,6 +14,7 @@ tailscale_enabled: true
 duplicati_enabled: true
 glances_enabled: true
 postgres_enabled: true
+garage_enabled: true
 calm_enabled: true   # user app (early start of the user-apps phase)
 caddy_enabled: true
 
@@ -24,6 +25,8 @@ duplicati_image_version: "2.4.1"
 glances_image_version: "5.0.0-full"
 postgres_image_version: "18.7"   # major upgrades need a dump/restore (Renovate majors are disabled)
 caddy_image_version: "2.11.9"
+garage_image_version: "v2.6.0"       # dxflrs/garage (majors are disabled in Renovate)
+garage_rclone_image_version: "1.76.1" # rclone/rclone — daily mirror of the Garage bucket
 calm_image_version: "0.4.0"          # shared by ghcr.io/frankjuniorr/calm-api and calm-web
 calm_sqlite_image_version: "3.55.0"  # keinos/sqlite3 — daily consistent dump sidecar
 
@@ -66,6 +69,14 @@ postgres_port: 5432
 postgres_app_databases: [atuin]   # one database + user per app; each needs <NAME>_DB_PASSWORD in the stack env
 postgres_dump_time: "0230"   # HHMM local time of the daily dump (vzdump 03:00, Duplicati 04:00)
 postgres_dump_keep: 7        # number of daily dumps kept in /opt/stacks/postgres/backup
+
+# Garage — S3 object storage for the apps on the cluster (only the nodes may connect)
+garage_port: 3900
+garage_region: garage
+garage_bucket: calm
+garage_uid: "10002"             # server and backup sidecar
+garage_backup_time: "0230"      # HHMM local time of the daily bucket mirror (vzdump 03:00, Duplicati 04:00)
+garage_backup_keep_days: 30     # days that deleted/overwritten objects are kept in /opt/stacks/garage/backup/deleted
 
 # CALM — collections catalog (user app). web bound to 127.0.0.1; reached through Caddy. The api has no published port.
 calm_ui_port: 8090
@@ -113,6 +124,20 @@ docker_stacks:
       ATUIN_DB_PASSWORD: "{{ vault_postgres_atuin_password }}"
     managed_templates:
       - { src: pg_hba.conf.j2, dest: conf/pg_hba.conf }
+  - name: garage
+    enabled: "{{ garage_enabled }}"
+    data_dirs: [conf, meta, data, backup]
+    data_owner: "{{ garage_uid }}"
+    required_vars: [vault_garage_rpc_secret, vault_garage_calm_access_key, vault_garage_calm_secret_key]
+    env:
+      GARAGE_RPC_SECRET: "{{ vault_garage_rpc_secret }}"
+      GARAGE_DEFAULT_ACCESS_KEY: "{{ vault_garage_calm_access_key }}"
+      GARAGE_DEFAULT_SECRET_KEY: "{{ vault_garage_calm_secret_key }}"
+    managed_templates:
+      - { src: garage.toml.j2, dest: conf/garage.toml }
+    firewall:   # published port reachable only from these addresses (role docker-stacks)
+      port: "{{ garage_port }}"
+      sources: "{{ groups['k8s_hosts'] | map('extract', hostvars, 'ansible_host') | list }}"
   - name: calm
     enabled: "{{ calm_enabled }}"
     data_dirs: [data, backup]

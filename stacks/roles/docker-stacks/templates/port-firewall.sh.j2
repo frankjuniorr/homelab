@@ -1,0 +1,35 @@
+#!/bin/sh
+# Managed by Ansible (homelab/stacks, role docker-stacks) — do not edit by hand.
+# Only the addresses below reach {{ netuno_ip }}:{{ stack.firewall.port }} ({{ stack.name }}).
+# Rules live in the `raw` table: it is evaluated before Docker's DNAT and before the chains that Docker and
+# Tailscale manage, so neither can bypass them. OUTPUT covers connections made from this host itself,
+# which includes tailnet clients (the userspace subnet router proxies them from here).
+set -eu
+chain={{ stack.name | upper }}-PORT
+ipt="iptables -w -t raw"
+match="-p tcp -d {{ netuno_ip }} --dport {{ stack.firewall.port }} -j $chain"
+
+case "${1:-start}" in
+  start)
+    $ipt -N "$chain" 2>/dev/null || true
+    $ipt -F "$chain"
+{% for source in stack.firewall.sources %}
+    $ipt -A "$chain" -s {{ source }}/32 -j RETURN
+{% endfor %}
+    $ipt -A "$chain" -j DROP
+    for hook in PREROUTING OUTPUT; do
+      $ipt -C "$hook" $match 2>/dev/null || $ipt -A "$hook" $match
+    done
+    ;;
+  stop)
+    for hook in PREROUTING OUTPUT; do
+      $ipt -D "$hook" $match 2>/dev/null || true
+    done
+    $ipt -F "$chain" 2>/dev/null || true
+    $ipt -X "$chain" 2>/dev/null || true
+    ;;
+  *)
+    echo "usage: $0 start|stop" >&2
+    exit 2
+    ;;
+esac

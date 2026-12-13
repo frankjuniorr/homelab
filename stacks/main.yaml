@@ -41,6 +41,12 @@
         stack_name: postgres
       tags: [docker-stacks, postgres]
 
+    # Before calm: object storage for the pictures of the CALM app on the cluster.
+    - role: docker-stacks
+      vars:
+        stack_name: garage
+      tags: [docker-stacks, garage]
+
     # User app (early start of the user-apps phase).
     - role: docker-stacks
       vars:

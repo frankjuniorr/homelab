@@ -1,0 +1,14 @@
+# Managed by Ansible (homelab/stacks, role docker-stacks) — do not edit by hand.
+[Unit]
+Description=Restrict the published port of the {{ stack.name }} stack to its allowed clients
+Before=docker.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/local/sbin/{{ stack.name }}-port-firewall start
+ExecReload=/usr/local/sbin/{{ stack.name }}-port-firewall start
+ExecStop=/usr/local/sbin/{{ stack.name }}-port-firewall stop
+
+[Install]
+WantedBy=multi-user.target

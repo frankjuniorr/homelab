@@ -1,0 +1,108 @@
+# Garage — S3 object storage, single node. Holds the pictures of the CALM app running on the Kubernetes cluster.
+#   garage  S3 API published on {{ netuno_ip }}:{{ garage_port }}; only the cluster nodes get through (host rules in
+#           /usr/local/sbin/garage-port-firewall). `--single-node --default-bucket` creates the layout, the
+#           access key and the bucket from the GARAGE_DEFAULT_* variables; it is safe to run on every start.
+#           Admin API: not configured. RPC: loopback inside the container.
+#   backup  daily at {{ garage_backup_time[:2] }}:{{ garage_backup_time[2:] }} mirrors the bucket into ./backup/{{ garage_bucket }}. Objects deleted or
+#           overwritten in the bucket are moved to ./backup/deleted/<date> and kept {{ garage_backup_keep_days }} days. It refuses to
+#           mirror an empty bucket over a non-empty mirror. Duplicati ships ./backup off-site (never data/ or meta/);
+#           `just doctor` alerts when ./backup/last-success is older than 26 h. Restore: see stacks/CLAUDE.md.
+services:
+  garage:
+    image: dxflrs/garage:{{ garage_image_version }}
+    container_name: garage
+    user: "{{ garage_uid }}:{{ garage_uid }}"
+    command: ["/garage", "server", "--single-node", "--default-bucket"]
+    environment:
+      TZ: {{ docker_timezone }}
+      GARAGE_CONFIG_FILE: /etc/garage/garage.toml
+      GARAGE_RPC_SECRET: ${GARAGE_RPC_SECRET}
+      GARAGE_DEFAULT_ACCESS_KEY: ${GARAGE_DEFAULT_ACCESS_KEY}
+      GARAGE_DEFAULT_SECRET_KEY: ${GARAGE_DEFAULT_SECRET_KEY}
+      GARAGE_DEFAULT_BUCKET: {{ garage_bucket }}
+    ports:
+      - "{{ netuno_ip }}:{{ garage_port }}:3900"
+    volumes:
+      - ./conf:/etc/garage:ro
+      - ./meta:/var/lib/garage/meta
+      - ./data:/var/lib/garage/data
+    networks: [default, internal]
+    healthcheck:
+      test: ["CMD", "/garage", "bucket", "info", "{{ garage_bucket }}"]   # the image has no shell or curl
+      interval: 15s
+      timeout: 10s
+      retries: 8
+      start_period: 10s
+    read_only: true
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    restart: unless-stopped
+
+  backup:
+    image: rclone/rclone:{{ garage_rclone_image_version }}
+    container_name: garage-backup
+    user: "{{ garage_uid }}:{{ garage_uid }}"
+    init: true
+    depends_on:
+      garage:
+        condition: service_healthy
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        set -u
+        umask 077
+        trap 'exit 0' TERM   # stop at once instead of waiting for the sleep
+        src=garage:{{ garage_bucket }}
+        mirror=/backup/{{ garage_bucket }}
+        stamp=/backup/last-success
+
+        backup() {
+          today=$$1
+          mkdir -p "$$mirror" /backup/deleted
+          objects=$$(rclone lsf -R --files-only "$$src") || return 1
+          # A reinstalled or wiped Garage has an empty bucket: syncing it would empty the mirror too.
+          if [ -z "$$objects" ] && [ -n "$$(find "$$mirror" -type f | head -n 1)" ]; then
+            echo "bucket is empty but the mirror is not: restore first (stacks/CLAUDE.md)" >&2
+            return 1
+          fi
+          rclone sync "$$src" "$$mirror" --backup-dir "/backup/deleted/$$today" || return 1
+          cutoff=$$(date -d "@$$(( $$(date +%s) - {{ garage_backup_keep_days }} * 86400 ))" +%Y%m%d)
+          for dir in /backup/deleted/*; do
+            if [ -d "$$dir" ] && [ "$${dir##*/}" -lt "$$cutoff" ]; then rm -rf "$$dir"; fi
+          done
+          date -Iseconds > "$$stamp"
+          echo "$$(date -Iseconds) mirror ok: $$(find "$$mirror" -type f | wc -l) objects"
+        }
+
+        while :; do
+          today=$$(date +%Y%m%d)
+          if [ "1$$(date +%H%M)" -ge 1{{ garage_backup_time }} ] && [ "$$(date -r "$$stamp" +%Y%m%d 2>/dev/null)" != "$$today" ]; then
+            backup "$$today" || echo "$$(date -Iseconds) mirror FAILED" >&2
+          fi
+          sleep 60 & wait $$!
+        done
+    environment:
+      TZ: {{ docker_timezone }}
+      RCLONE_CONFIG: ""   # no config file: the remote comes from the variables below
+      RCLONE_CONFIG_GARAGE_TYPE: s3
+      RCLONE_CONFIG_GARAGE_PROVIDER: Other
+      RCLONE_CONFIG_GARAGE_ENDPOINT: http://garage:3900
+      RCLONE_CONFIG_GARAGE_REGION: {{ garage_region }}
+      RCLONE_CONFIG_GARAGE_ACCESS_KEY_ID: ${GARAGE_DEFAULT_ACCESS_KEY}
+      RCLONE_CONFIG_GARAGE_SECRET_ACCESS_KEY: ${GARAGE_DEFAULT_SECRET_KEY}
+      RCLONE_CONFIG_GARAGE_FORCE_PATH_STYLE: "true"
+    volumes:
+      - ./backup:/backup
+    networks: [internal]
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    restart: unless-stopped
+
+networks:
+  internal:
+    internal: true

@@ -1,0 +1,18 @@
+# Managed by Ansible (homelab/stacks, stack garage) — do not edit by hand.
+# No secrets here: the RPC secret and the access key come from the environment (.env).
+metadata_dir = "/var/lib/garage/meta"
+data_dir = "/var/lib/garage/data"
+
+# One node, one copy: favour durability over speed.
+replication_factor = 1
+db_engine = "sqlite"                    # survives unclean shutdowns better than the default (lmdb)
+metadata_fsync = true
+data_fsync = true
+metadata_auto_snapshot_interval = "6h"  # local copies in meta/snapshots, against metadata corruption
+
+rpc_bind_addr = "127.0.0.1:3901"
+rpc_public_addr = "127.0.0.1:3901"
+
+[s3_api]
+s3_region = "{{ garage_region }}"
+api_bind_addr = "0.0.0.0:3900"
