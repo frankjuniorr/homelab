@@ -35,7 +35,7 @@ This monorepo replaces the former `homelab-iac` and `homelab-deploys` repositori
 
 Each docker service has a feature flag (`<name>_enabled` in `stacks/group_vars/all/stacks.yml`). Backups, in daily order: CALM SQLite and PostgreSQL dumps (02:30) → Proxmox `vzdump` of both VMs (03:00, keeps 3 daily) → Duplicati job to Google Drive (04:00, created in the UI).
 
-The **user-apps phase has started early** with CALM; more user apps will follow as compose stacks. The **Kubernetes phase** is under way (cluster VMs, K3s, Argo CD and networking in `k8s/`, central PostgreSQL on `netuno`). The remaining phases (Garage, media/cloud, monitoring) are **roadmap only**: they come back to the code one phase at a time.
+The **user-apps phase has started early** with CALM; more user apps will follow on the cluster, as Helm charts kept in this repo. The **Kubernetes phase** is under way (cluster VMs, K3s, Argo CD and networking in `k8s/`, central PostgreSQL on `netuno`). The remaining phases (Garage, media/cloud, monitoring) are **roadmap only**: they come back to the code one phase at a time.
 
 ---
 
