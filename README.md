@@ -31,11 +31,12 @@ This monorepo replaces the former `homelab-iac` and `homelab-deploys` repositori
 | **Homepage** | Start page with shortcuts to the homelab, the router and the VPS services (runs on the Kubernetes cluster) |
 | **Duplicati** | Encrypted, versioned off-site backup of the stack data (Google Drive) |
 | **PostgreSQL** | Central database server for the apps on the Kubernetes cluster (only the nodes may connect; daily dumps) |
+| **Garage** | S3 object storage for the apps on the Kubernetes cluster (only the nodes may connect; daily bucket mirror) |
 | **CALM** | Collections catalog — first user app (api + web + daily consistent SQLite dump) |
 
-Each docker service has a feature flag (`<name>_enabled` in `stacks/group_vars/all/stacks.yml`). Backups, in daily order: CALM SQLite and PostgreSQL dumps (02:30) → Proxmox `vzdump` of both VMs (03:00, keeps 3 daily) → Duplicati job to Google Drive (04:00, created in the UI).
+Each docker service has a feature flag (`<name>_enabled` in `stacks/group_vars/all/stacks.yml`). Backups, in daily order: CALM SQLite and PostgreSQL dumps and the Garage bucket mirror (02:30) → Proxmox `vzdump` of both VMs (03:00, keeps 3 daily) → Duplicati job to Google Drive (04:00, created in the UI).
 
-The **user-apps phase has started early** with CALM; more user apps will follow on the cluster, as Helm charts kept in this repo. The **Kubernetes phase** is under way (cluster VMs, K3s, Argo CD and networking in `k8s/`, central PostgreSQL on `netuno`). The remaining phases (Garage, media/cloud, monitoring) are **roadmap only**: they come back to the code one phase at a time.
+The **user-apps phase has started early** with CALM; more user apps will follow on the cluster, as Helm charts kept in this repo. The **Kubernetes phase** is under way (cluster VMs, K3s, Argo CD and networking in `k8s/`, central PostgreSQL and Garage on `netuno`). The remaining phases (media/cloud, monitoring) are **roadmap only**: they come back to the code one phase at a time.
 
 ---
 
@@ -44,7 +45,7 @@ The **user-apps phase has started early** with CALM; more user apps will follow 
 ```
 homelab/
 ├── infra/      # Ansible: Proxmox template, VMs (netuno, terra, K8s nodes), VM notes, daily vzdump job, Docker install, local SSH
-├── stacks/     # Ansible + compose: AdGuard, Tailscale, Duplicati, Glances, PostgreSQL, CALM, Caddy on netuno
+├── stacks/     # Ansible + compose: AdGuard, Tailscale, Duplicati, Glances, PostgreSQL, Garage, CALM, Caddy on netuno
 ├── shared/     # single inventory (Ansible-Vault encrypted) + sample + callback plugin
 ├── scripts/    # dependency check, doctor, pre-commit hook + secrets guard (check-secrets.py), PR review
 ├── images/     # icons used in Proxmox notes
@@ -72,7 +73,7 @@ homelab/
 just init-hosts        # copy shared/hosts.sample.yaml → shared/hosts.yaml and fill it in
 just secrets-keygen    # create the vault password (~/.config/homelab-iac/.vault_pass)
 just secrets-edit      # fill in / edit the encrypted inventory
-just secrets-edit stacks   # stack secrets (AdGuard hash, Tailscale auth key, Duplicati, optional CALM tokens)
+just secrets-edit stacks   # stack secrets (AdGuard hash, Tailscale auth key, Duplicati, PostgreSQL, Garage, optional CALM tokens)
 just init              # hook, dependency check, Galaxy collections, local SSH + /etc/hosts
 just deploy            # infra → stacks
 ```
@@ -92,7 +93,7 @@ just deploy            # infra → stacks
 | `just mount-ha` | Mount the Home Assistant Samba share (`config`) at `~/mnt/haos` (CIFS + fstab automount; needs sudo). |
 | `just k8s-atuin` | Seal the database connection of the Atuin running on the cluster. |
 | `just k8s-homepage` | Render and seal the secrets of the Homepage running on the cluster. |
-| `just deploy-stacks [adguard\|tailscale\|duplicati\|glances\|postgres\|calm\|caddy]` | Stacks layer only (or a single stack). |
+| `just deploy-stacks [adguard\|tailscale\|duplicati\|glances\|postgres\|garage\|calm\|caddy]` | Stacks layer only (or a single stack). |
 | `just update` / `update-guests` / `update-proxmox` | OS updates. |
 | `just start` / `just stop` | Power the VMs on / off. |
 | `just destroy` / `just destroy-infra` | Tear everything down / only the VMs. |

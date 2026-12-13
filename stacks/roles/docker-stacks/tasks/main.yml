@@ -70,6 +70,33 @@
     label: "{{ item.dest }}"
   register: managed_configs
 
+# Docker-published ports skip the usual INPUT rules; this runs before the stack starts, so the port is never open.
+- name: "Restrict the published port of {{ stack.name }} to its allowed clients"
+  when: stack.firewall is defined
+  block:
+    - name: "Install the port firewall script of {{ stack.name }}"
+      ansible.builtin.template:
+        src: port-firewall.sh.j2
+        dest: "/usr/local/sbin/{{ stack.name }}-port-firewall"
+        owner: root
+        group: root
+        mode: "0755"
+      register: firewall_script
+
+    - name: "Install the port firewall unit of {{ stack.name }}"
+      ansible.builtin.template:
+        src: port-firewall.service.j2
+        dest: "/etc/systemd/system/{{ stack.name }}-port-firewall.service"
+        mode: "0644"
+      register: firewall_unit
+
+    - name: "Apply the port firewall of {{ stack.name }} (and keep it across reboots)"
+      ansible.builtin.systemd_service:
+        name: "{{ stack.name }}-port-firewall.service"
+        enabled: true
+        daemon_reload: "{{ firewall_unit.changed }}"
+        state: "{{ 'reloaded' if firewall_script.changed else 'started' }}"
+
 - name: "{{ 'Start' if stack_enabled else 'Keep stopped' }} the {{ stack.name }} stack"
   community.docker.docker_compose_v2:
     project_src: "{{ docker_stacks_root }}/{{ stack.name }}"

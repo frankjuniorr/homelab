@@ -100,8 +100,8 @@ mount-ha:
 deploy-vms:
     cd infra && {{ansible_cmd}} main.yaml --tags "vms"
 
-# Camada stacks: AdGuard → Tailscale → Duplicati → Glances → PostgreSQL → CALM → Caddy na netuno
-# Exemplos: just deploy-stacks | just deploy-stacks adguard | just deploy-stacks calm | just deploy-stacks postgres
+# Camada stacks: AdGuard → Tailscale → Duplicati → Glances → PostgreSQL → Garage → CALM → Caddy na netuno
+# Exemplos: just deploy-stacks | just deploy-stacks adguard | just deploy-stacks calm | just deploy-stacks postgres | just deploy-stacks garage
 deploy-stacks tag="docker-stacks":
     cd stacks && {{ansible_cmd}} main.yaml --tags "{{tag}}"
 
