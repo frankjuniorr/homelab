@@ -84,6 +84,10 @@ deploy-ha-config:
 k8s-homepage: secrets-encrypt
     cd stacks && {{ansible_cmd}} k8s-homepage.yaml
 
+# Gera e sela a conexão do Atuin com o Postgres em k8s/atuin/secrets.sealed.yaml
+k8s-atuin: secrets-encrypt
+    cd stacks && {{ansible_cmd}} k8s-atuin.yaml
+
 # Instala/configura/inicia os apps do Home Assistant declarados em haos_addons (File editor, Samba, Terminal & SSH)
 deploy-ha-addons:
     cd infra && {{ansible_cmd}} main.yaml --tags "haos-addons"
@@ -96,7 +100,7 @@ mount-ha:
 deploy-vms:
     cd infra && {{ansible_cmd}} main.yaml --tags "vms"
 
-# Camada stacks: AdGuard → Tailscale → Duplicati → Glances → Atuin → CALM → Caddy na netuno
+# Camada stacks: AdGuard → Tailscale → Duplicati → Glances → PostgreSQL → CALM → Caddy na netuno
 # Exemplos: just deploy-stacks | just deploy-stacks adguard | just deploy-stacks calm | just deploy-stacks postgres
 deploy-stacks tag="docker-stacks":
     cd stacks && {{ansible_cmd}} main.yaml --tags "{{tag}}"
@@ -200,7 +204,7 @@ urls:
     enabled duplicati && printf "%-16s %s\n" "Duplicati"      "https://duplicati.$domain"
     enabled glances   && printf "%-16s %s\n" "Glances"        "https://glances.$domain"
     printf "%-16s %s\n" "Homepage"       "https://homepage.$domain"
-    enabled atuin     && printf "%-16s %s\n" "Atuin (sync)"   "https://atuin.$domain"
+    printf "%-16s %s\n" "Atuin (sync)"   "https://atuin.$domain"
     enabled calm      && printf "%-16s %s\n" "CALM"           "https://calm.$domain"
     printf "%-16s %s\n" "Home Assistant" "https://ha.$domain"
 

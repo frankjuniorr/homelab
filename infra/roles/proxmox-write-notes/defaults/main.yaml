@@ -10,7 +10,7 @@ proxmox_guest_notes:
     icon: "https://img.icons8.com/color/64/docker.png"
     os: "Ubuntu 24.04 LTS"
     description: "Runs the docker-compose stacks of the homelab. It is also the LAN DNS server and the Tailscale subnet router."
-    services: [AdGuard Home, Tailscale, Duplicati, Glances, Atuin, PostgreSQL, CALM, Caddy]
+    services: [AdGuard Home, Tailscale, Duplicati, Glances, PostgreSQL, CALM, Caddy]
   terra:
     role: "Home Assistant"
     icon: "https://avatars.githubusercontent.com/u/13844975?s=64&v=4"

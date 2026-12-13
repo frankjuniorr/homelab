@@ -1,0 +1,89 @@
+# Atuin sync server (shell history, end-to-end encrypted by the clients). Stateless here: the data lives in the
+# central PostgreSQL on netuno (connection in the sealed secret, `just k8s-atuin`).
+# Registration stays closed; open it only to add a new account, then close it again.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: atuin
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: atuin
+  template:
+    metadata:
+      labels:
+        app: atuin
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false   # a Service named "atuin" would otherwise inject ATUIN_PORT=tcp://...
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: atuin
+          image: ghcr.io/atuinsh/atuin:18.28.0
+          args: [start]
+          ports:
+            - containerPort: 8888
+          env:
+            - name: ATUIN_HOST
+              value: "0.0.0.0"
+            - name: ATUIN_PORT
+              value: "8888"
+            - name: ATUIN_OPEN_REGISTRATION
+              value: "false"
+            - name: TZ
+              value: America/Recife
+            - name: RUST_LOG
+              value: info
+          envFrom:
+            - secretRef:
+                name: atuin-db
+          volumeMounts:
+            - name: config
+              mountPath: /config
+          readinessProbe:
+            httpGet:
+              path: /healthz
+              port: 8888
+          resources:
+            requests:
+              cpu: 10m
+              memory: 32Mi
+            limits:
+              memory: 256Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+      volumes:
+        - name: config
+          emptyDir: {}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: atuin
+spec:
+  selector:
+    app: atuin
+  ports:
+    - port: 8888
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: atuin
+spec:
+  parentRefs:
+    - name: homelab
+      namespace: gateway
+      sectionName: https
+  hostnames:
+    - atuin.frank.lab.io   # AdGuard rewrite to the gateway: `cluster_dns_names` in stacks.yml
+  rules:
+    - backendRefs:
+        - name: atuin
+          port: 8888

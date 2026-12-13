@@ -27,7 +27,7 @@ This monorepo replaces the former `homelab-iac` and `homelab-deploys` repositori
 | **Tailscale** | Subnet router for remote access (works behind CGNAT) |
 | **Caddy** | Reverse proxy: `https://<service>.<domain>` with TLS from its internal CA |
 | **Glances** | Quick host/container monitor |
-| **Atuin** | Self-hosted shell-history sync server (end-to-end encrypted, SQLite) |
+| **Atuin** | Self-hosted shell-history sync server (end-to-end encrypted; on the Kubernetes cluster, data in PostgreSQL) |
 | **Homepage** | Start page with shortcuts to the homelab, the router and the VPS services (runs on the Kubernetes cluster) |
 | **Duplicati** | Encrypted, versioned off-site backup of the stack data (Google Drive) |
 | **PostgreSQL** | Central database server for the apps on the Kubernetes cluster (only the nodes may connect; daily dumps) |
@@ -44,7 +44,7 @@ The **user-apps phase has started early** with CALM; more user apps will follow 
 ```
 homelab/
 ├── infra/      # Ansible: Proxmox template, VMs (netuno, terra, K8s nodes), VM notes, daily vzdump job, Docker install, local SSH
-├── stacks/     # Ansible + compose: AdGuard, Tailscale, Duplicati, Glances, Atuin, CALM, Caddy on netuno
+├── stacks/     # Ansible + compose: AdGuard, Tailscale, Duplicati, Glances, PostgreSQL, CALM, Caddy on netuno
 ├── shared/     # single inventory (Ansible-Vault encrypted) + sample + callback plugin
 ├── scripts/    # dependency check, doctor, pre-commit hook + secrets guard (check-secrets.py), PR review
 ├── images/     # icons used in Proxmox notes
@@ -90,8 +90,9 @@ just deploy            # infra → stacks
 | `just deploy-ha-config` | Push the managed Home Assistant `configuration.yaml` (validated, rolled back on failure, restarts the core). |
 | `just deploy-ha-addons` | Install/configure/start the declared Home Assistant apps (File editor, Samba share, Terminal & SSH); also part of `just deploy-infra`. |
 | `just mount-ha` | Mount the Home Assistant Samba share (`config`) at `~/mnt/haos` (CIFS + fstab automount; needs sudo). |
+| `just k8s-atuin` | Seal the database connection of the Atuin running on the cluster. |
 | `just k8s-homepage` | Render and seal the secrets of the Homepage running on the cluster. |
-| `just deploy-stacks [adguard\|tailscale\|duplicati\|glances\|atuin\|postgres\|calm\|caddy]` | Stacks layer only (or a single stack). |
+| `just deploy-stacks [adguard\|tailscale\|duplicati\|glances\|postgres\|calm\|caddy]` | Stacks layer only (or a single stack). |
 | `just update` / `update-guests` / `update-proxmox` | OS updates. |
 | `just start` / `just stop` | Power the VMs on / off. |
 | `just destroy` / `just destroy-infra` | Tear everything down / only the VMs. |
