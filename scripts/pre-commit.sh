@@ -54,7 +54,7 @@ add_git_files() {
 # Objetivo: Garante que todos os scripts na pasta scripts/ tenham permissão de execução.
 ensure_scripts_executable() {
   chmod +x scripts/*.sh
-  chmod +x .git/hooks/pre-commit
+  chmod +x "$(git rev-parse --git-path hooks)/pre-commit"
 }
 
 ensure_scripts_executable
