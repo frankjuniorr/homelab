@@ -90,6 +90,7 @@ just deploy            # infra → stacks
 | `just deploy-ha-config` | Push the managed Home Assistant `configuration.yaml` (validated, rolled back on failure, restarts the core). |
 | `just deploy-ha-addons` | Install/configure/start the declared Home Assistant apps (File editor, Samba share, Terminal & SSH); also part of `just deploy-infra`. |
 | `just mount-ha` | Mount the Home Assistant Samba share (`config`) at `~/mnt/haos` (CIFS + fstab automount; needs sudo). |
+| `just k8s-homepage` | Render and seal the secrets of the Homepage running on the cluster. |
 | `just deploy-stacks [adguard\|tailscale\|duplicati\|glances\|homepage\|atuin\|postgres\|calm\|caddy]` | Stacks layer only (or a single stack). |
 | `just update` / `update-guests` / `update-proxmox` | OS updates. |
 | `just start` / `just stop` | Power the VMs on / off. |

@@ -1,0 +1,114 @@
+# Homepage on the cluster — services.yaml. Rendered and sealed by `just k8s-homepage` (it holds vault data:
+# VPS links and LAN addresses), so only the SealedSecret is committed. Run it again after editing this file or
+# `vault_homepage_vps_links`. Apps still on netuno are reached over the LAN or through Caddy.
+- Homelab:
+    - Proxmox:
+        href: https://proxmox.{{ homelab_domain }}
+        description: Hypervisor
+        icon: proxmox
+        ping: {{ proxmox_ip }}
+{% if homepage_proxmox_token_secret | length > 0 %}
+        widget:
+          type: proxmox
+          url: https://{{ proxmox_ip }}:8006
+          node: {{ proxmox_node_name }}
+          username: {{ homepage_proxmox_token_id }}
+          password: {% raw %}"{{HOMEPAGE_VAR_PROXMOX_TOKEN_SECRET}}"{% endraw %}
+
+{% endif %}
+    - Home Assistant:
+        href: https://ha.{{ homelab_domain }}
+        description: Home automation
+        icon: home-assistant
+        ping: {{ haos_ip }}
+{% if vault_homepage_ha_token is defined %}
+        widget:
+          type: homeassistant
+          url: http://{{ haos_ip }}:{{ haos_ui_port }}
+          key: {% raw %}"{{HOMEPAGE_VAR_HA_TOKEN}}"{% endraw %}
+
+{% endif %}
+{% if adguard_enabled | bool %}
+    - AdGuard Home:
+        href: https://adguard.{{ homelab_domain }}
+        description: DNS & ad blocking
+        icon: adguard-home
+        siteMonitor: http://{{ netuno_ip }}:{{ adguard_ui_port }}
+        widget:
+          type: adguard
+          url: http://{{ netuno_ip }}:{{ adguard_ui_port }}
+          username: {{ adguard_admin_user }}
+          password: {% raw %}"{{HOMEPAGE_VAR_ADGUARD_PASSWORD}}"{% endraw %}
+
+{% endif %}
+{% if glances_enabled | bool %}
+    - Glances:
+        href: https://glances.{{ homelab_domain }}
+        description: Host & container monitor
+        icon: glances
+        siteMonitor: https://glances.{{ homelab_domain }}
+        widget:
+          type: glances
+          url: https://glances.{{ homelab_domain }}
+          version: 5
+          metric: info
+{% endif %}
+{% if duplicati_enabled | bool %}
+    - Duplicati:
+        href: https://duplicati.{{ homelab_domain }}
+        description: Off-site backup
+        icon: duplicati
+        siteMonitor: https://duplicati.{{ homelab_domain }}
+{% endif %}
+{% if calm_enabled | bool %}
+    - CALM:
+        href: https://calm.{{ homelab_domain }}
+        description: Collections catalog
+        icon: https://calm.{{ homelab_domain }}/favicon.svg   # CALM logo, served by the app itself
+        siteMonitor: https://calm.{{ homelab_domain }}
+{% endif %}
+{% if caddy_enabled | bool %}
+    - Caddy:
+        description: Reverse proxy (TLS)
+        icon: caddy
+{% endif %}
+{% if tailscale_enabled | bool %}
+    - Tailscale:
+        description: Subnet router (remote access)
+        icon: tailscale
+{% endif %}
+
+- Rede:
+    - Router:
+        href: http://{{ router_ip }}
+        description: Home router
+        icon: mdi-router-wireless
+        siteMonitor: http://{{ router_ip }}     # status dot + response time
+
+- Homelab localhost - {{ homepage_localhost_name }}:
+    # Services running only on the control machine (homelab-local-no-git, behind Nginx Proxy Manager).
+    # *.localhost resolves in the browser of that machine; no status dot — Homepage on netuno cannot reach them.
+    - Duplicati:
+        href: http://duplicati.localhost
+        description: Local backup
+        icon: duplicati
+    - Nginx Proxy Manager:
+        href: http://npm.localhost
+        description: Local reverse proxy
+        icon: nginx-proxy-manager
+
+- Hostinger VPS:
+{% for link in vault_homepage_vps_links %}
+    - {{ link.name | to_json }}:
+        href: {{ link.href | to_json }}
+        icon: {{ link.icon | to_json }}
+{% if link.description is defined %}
+        description: {{ link.description | to_json }}
+{% endif %}
+{% if link.monitor | default(true) %}
+        siteMonitor: {{ link.href | to_json }}
+{% endif %}
+{% if link.widget is defined %}
+        widget: {{ link.widget | to_json }}
+{% endif %}
+{% endfor %}

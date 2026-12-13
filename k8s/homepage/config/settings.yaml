@@ -1,0 +1,34 @@
+# Keep in step with the stack copy until the Docker stack is removed.
+title: Homelab
+language: pt-BR
+theme: dark
+color: slate
+headerStyle: boxedWidgets      # clean | boxed | underlined | boxedWidgets
+cardBlur: md                   # blur behind the cards (needs a background to be visible)
+statusStyle: dot               # dot | basic — the up/down indicator on each card
+hideVersion: true
+useEqualHeights: true
+target: _blank                 # open links in a new tab
+fiveColumns: true
+quicklaunch:                   # just start typing on the page to search the shortcuts
+  searchDescriptions: true
+  hideInternetSearch: false
+  showSearchSuggestions: true
+  provider: duckduckgo
+layout:
+  Homelab:
+    icon: mdi-home-lightning-bolt
+    style: row
+    columns: 4
+  Rede:
+    icon: mdi-lan
+    style: row
+    columns: 4
+  Homelab localhost - omarchy:
+    icon: mdi-laptop
+    style: row
+    columns: 4
+  Hostinger VPS:
+    icon: mdi-cloud
+    style: row
+    columns: 5

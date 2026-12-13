@@ -1,0 +1,14 @@
+# Managed by Ansible (infra/roles/k3s). Without this, CoreDNS forwards to the node's upstreams, which include a
+# public fallback that answers NXDOMAIN for the internal domain. K3s applies this file and CoreDNS imports *.server.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: coredns-custom
+  namespace: kube-system
+data:
+  homelab.server: |
+    {{ k3s_internal_domain }}:53 {
+        errors
+        cache 30
+        forward . {{ k3s_internal_dns }}
+    }

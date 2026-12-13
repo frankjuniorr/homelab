@@ -1,0 +1,40 @@
+# Information widgets shown at the top of the page (no credentials needed).
+- greeting:
+    text_size: xl
+    text: Homelab
+- datetime:
+    text_size: l
+    locale: pt-BR
+    format:
+      dateStyle: long
+      timeStyle: short
+      hour12: false
+- kubernetes:                  # CPU / memory of the cluster and of each node (metrics-server ships with K3s)
+    cluster:
+      show: true
+      cpu: true
+      memory: true
+      showLabel: true
+      label: cluster
+    nodes:
+      show: true
+      cpu: true
+      memory: true
+      showLabel: true
+- glances:                     # the Docker host (netuno), through Caddy
+    url: https://glances.frank.lab.io
+    version: 5
+    label: netuno
+    cpu: true
+    mem: true
+- openmeteo:
+    label: Recife
+    latitude: -8.05
+    longitude: -34.88
+    timezone: America/Recife
+    units: metric
+    cache: 5
+- search:
+    provider: duckduckgo
+    focus: false
+    target: _blank

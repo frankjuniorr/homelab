@@ -1,0 +1,3 @@
+# In-cluster access with the pod's ServiceAccount (read-only ClusterRole in homepage.yaml).
+mode: cluster
+ingress: false   # no Ingress objects here (Gateway API); avoids an RBAC error on every page load
