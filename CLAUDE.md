@@ -113,16 +113,16 @@ Use the specialist instead of improvising:
 | Anything broken (Proxmox, DNS, VPN, backups, Docker host) | agent `homelab-troubleshooter` |
 | Any git / GitHub operation (commits, branches, PRs) | agent `git-specialist` |
 | Linux/systemd problems on the control machine | agent `linux-specialist` |
-| Obsidian vault (Brain) documentation | agent `brain` |
+| Project/homelab documentation | Wiki.js (see "Documentation Sync") |
 | Open-ended code search | agent `Explore` |
 
 Run independent agent tasks in parallel.
 
-## Documentation Sync (Obsidian)
+## Documentation Sync (Wiki.js)
 
-The project's reference documentation lives in the Brain vault: `obsidian://open?vault=Brain&file=06.%20Spaces%2FWiki%2FProjects%2FHomelab%2FMonorepo%20homelab` (note `06. Spaces/Wiki/Projects/Homelab/Monorepo homelab`).
+The project's reference documentation is the Wiki.js running on the cluster: `https://wiki.<domain>`, pages under `homelab/` (the reference page of this repo is `homelab/monorepo`). It replaces the former Obsidian note, which is no longer updated. Consult it when in doubt.
 
-**Whenever a commit closes an implementation** (new/changed role, stack, `just` command, inventory/vault key, architecture or convention), **before committing**, delegate to the `brain` agent to review that note and update it so it matches the change. Always do this — don't skip it for "small" changes; if nothing needs updating, the agent must say so explicitly. Mention in the final report what was updated in the note. Never put secrets or real values from the encrypted inventory into the note.
+**Whenever a commit closes an implementation** (new/changed role, stack, `just` command, inventory/vault key, architecture or convention), **before committing**, review `homelab/monorepo` and the related pages and update them so they match the change. Always do this — don't skip it for "small" changes; if nothing needs updating, say so explicitly. Mention in the final report what was updated. If the wiki cannot be reached (no access token), say so and give the text to add. Never put secrets or real values from the encrypted inventory into a page.
 
 ## Gotchas
 
