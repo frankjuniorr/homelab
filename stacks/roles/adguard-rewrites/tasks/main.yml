@@ -50,3 +50,23 @@
   when: (item.key ~ '.' ~ homelab_domain) not in (rewrites.json | map(attribute='domain') | list)
   changed_when: true
   no_log: true
+
+# The wildcard comes from the seed config, written only once: move it here on servers that already have one.
+- name: "Point the wildcard at the gateway"
+  vars:
+    wildcard: "{{ rewrites.json | selectattr('domain', 'equalto', '*.' ~ homelab_domain) | list }}"
+    wanted:
+      domain: "*.{{ homelab_domain }}"
+      answer: "{{ cluster_gateway_ip }}"
+      enabled: true
+  ansible.builtin.uri:
+    url: "http://127.0.0.1:{{ adguard_ui_port }}/control/rewrite/{{ 'update' if wildcard else 'add' }}"
+    method: "{{ 'PUT' if wildcard else 'POST' }}"
+    url_username: "{{ adguard_admin_user }}"
+    url_password: "{{ vault_adguard_admin_password }}"
+    force_basic_auth: true
+    body_format: json
+    body: "{{ {'target': wildcard[0], 'update': wanted} if wildcard else wanted }}"
+  when: cluster_gateway_ip not in (wildcard | map(attribute='answer') | list)
+  changed_when: true
+  no_log: true

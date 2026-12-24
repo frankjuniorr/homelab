@@ -16,7 +16,7 @@ Proxmox VMs   docker-compose on netuno
 | Directory | Role | Details |
 |---|---|---|
 | `infra/` | Proxmox layer: cloud-init template, VMs `netuno` (Docker host) and `terra` (Home Assistant OS, incl. its apps), daily `vzdump`, Docker install, local SSH/`/etc/hosts`, local Samba mount of HA | `infra/CLAUDE.md` |
-| `stacks/` | Workload layer: compose stacks on `netuno` — AdGuard, Tailscale, Duplicati, Glances (monitor), PostgreSQL (central database for the cluster apps), Garage (S3 object storage for the cluster apps), CALM (disabled, moved to the cluster), Caddy (TLS reverse proxy) | `stacks/CLAUDE.md` |
+| `stacks/` | Workload layer: compose stacks on `netuno` — AdGuard, Tailscale, Duplicati, Glances (monitor), PostgreSQL (central database for the cluster apps), Garage (S3 object storage for the cluster apps), CALM (disabled, moved to the cluster), Caddy (disabled, replaced by the cluster gateway) | `stacks/CLAUDE.md` |
 | `k8s/` | GitOps: `bootstrap/root.yaml` (app of apps), `apps/` (one Argo CD Application per component), `argocd/` (Argo CD itself). Argo CD reads `main` from GitHub. Secrets only as SealedSecret — plain `Secret` manifests are blocked by the guard. | |
 | `shared/` | Single inventory `hosts.yaml` (Ansible-Vault encrypted) + `hosts.sample.yaml` + the `beautiful_output` callback plugin | below |
 | `scripts/` | `check_dependencies.sh`, `doctor.sh`, `pre-commit.sh`, `pr-review.sh`, icon tools | |
@@ -57,7 +57,7 @@ just deploy-stacks     # AdGuard → Tailscale → Duplicati → Glances → Pos
 just update | update-guests | update-proxmox
 just start | stop      # power the VMs on/off
 just trust-ca         # trust Caddy's root CA on this machine (also part of init/deploy)
-just urls              # print the service URLs (https://<service>.<domain> via Caddy)
+just urls              # print the service URLs (https://<service>.<domain> via the cluster gateway)
 just doctor            # health check (needs `gum`)
 just destroy           # remove VMs + template and clean local SSH files
 

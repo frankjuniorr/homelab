@@ -25,7 +25,7 @@ This monorepo replaces the former `homelab-iac` and `homelab-deploys` repositori
 | **Home Assistant** | Home automation |
 | **AdGuard Home** | DNS and ad blocking |
 | **Tailscale** | Subnet router for remote access (works behind CGNAT) |
-| **Caddy** | Reverse proxy: `https://<service>.<domain>` with TLS from its internal CA |
+| **Cluster gateway** | Reverse proxy: `https://<service>.<domain>` with TLS, for cluster apps and LAN services (Caddy on `netuno` is disabled; its root CA stays) |
 | **Glances** | Quick host/container monitor |
 | **Atuin** | Self-hosted shell-history sync server (end-to-end encrypted; on the Kubernetes cluster, data in PostgreSQL) |
 | **Homepage** | Start page with shortcuts to the homelab, the router and the VPS services (runs on the Kubernetes cluster) |
@@ -108,11 +108,11 @@ just deploy            # infra → stacks
 
 ### Manual steps after the first deploy
 1. Router: set the DHCP DNS to `192.168.1.51` (keep a secondary). `terra` (`192.168.1.54`) and `netuno` (`192.168.1.51`) get their fixed IPs automatically.
-2. Home Assistant onboarding at `http://192.168.1.54` (or `https://ha.<domain>` once Caddy is up).
+2. Home Assistant onboarding at `http://<terra IP>` (or `https://ha.<domain>` once the cluster gateway is up).
 3. Tailscale admin console: approve the subnet route, disable key expiry, add split-DNS for the internal domain.
 4. Trust the Caddy root CA: automatic on the control machine (`just trust-ca`); on other devices (phone etc.) install `/opt/stacks/caddy/data/caddy/pki/authorities/local/root.crt` from netuno, otherwise browsers warn.
-5. Home Assistant reverse-proxy trust for Caddy (`configuration.yaml` + `.storage/http`) is applied automatically by `just deploy-infra` / `just deploy-ha-config`.
-6. AdGuard UI → DNS rewrites: `*.<domain>` → `192.168.1.51` (only needed if AdGuard was deployed before Caddy; the seed is written once).
+5. Home Assistant reverse-proxy trust for the cluster gateway (`configuration.yaml` + `.storage/http`) is applied automatically by `just deploy-infra` / `just deploy-ha-config`.
+6. AdGuard UI → DNS rewrites: `*.<domain>` → `192.168.1.240` (the cluster gateway); the `adguard` tag keeps it there.
 7. Duplicati: UI at `https://duplicati.<domain>` — create the Google Drive job by hand following the runbook in `stacks/CLAUDE.md` ("Duplicati job runbook"), then run a real restore test.
 
 ---

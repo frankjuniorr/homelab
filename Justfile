@@ -199,14 +199,13 @@ plugin state:
 doctor:
     ./scripts/doctor.sh
 
-# Imprime as URLs (via Caddy/TLS) dos serviços habilitados (feature flags em stacks/group_vars/all/stacks.yml)
+# Imprime as URLs (via gateway do cluster/TLS) dos serviços habilitados (feature flags em stacks/group_vars/all/stacks.yml)
 urls:
     #!/usr/bin/env bash
     set -euo pipefail
     flags=stacks/group_vars/all/stacks.yml
     domain=$(awk -F': *' '$1=="homelab_domain" {print $2}' stacks/group_vars/all/vars.yml)
     enabled() { awk -F': *' -v k="$1_enabled" '$1==k {print $2}' "$flags" | grep -q '^true'; }
-    if ! enabled caddy; then echo "Caddy desabilitado (caddy_enabled: false) — sem URLs HTTPS."; exit 0; fi
     printf "%-16s %s\n" "Proxmox"        "https://proxmox.$domain"
     enabled adguard   && printf "%-16s %s\n" "AdGuard Home"   "https://adguard.$domain"
     enabled duplicati && printf "%-16s %s\n" "Duplicati"      "https://duplicati.$domain"
