@@ -11,6 +11,11 @@ spec:
     targetRevision: v1.10.1
     helm:
       skipCrds: true
+      valuesObject:
+        config:
+          envoyGateway:
+            extensionApis:
+              enableBackend: true   # Backend resources: services outside the cluster (k8s/external)
   destination:
     server: https://kubernetes.default.svc
     namespace: envoy-gateway-system

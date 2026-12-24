@@ -127,6 +127,7 @@ The project's reference documentation is the Wiki.js running on the cluster: `ht
 ## Gotchas
 
 - User apps run on the cluster **as Helm charts, and every chart lives in this repo**; app repos only publish images and bump the tag in the chart values here. CALM runs on the cluster (`k8s/calm`, `https://calm.<domain>`). The netuno compose stack is disabled (`calm_enabled: false`): `/opt/stacks/calm` keeps the data as of the migration, which gets no later changes — do not re-enable it or delete it without asking.
+- LAN services behind the cluster gateway (Proxmox, AdGuard, Duplicati, Glances, Home Assistant) are declared in `k8s/external/` (see `stacks/CLAUDE.md`).
 - DNS names served by the cluster are listed in `cluster_dns_names` (stacks.yml; AdGuard rewrites them to the gateway, added by the `adguard` tag; removing a stale rewrite is manual). Pods resolve the internal domain through AdGuard (CoreDNS override written by the k3s role).
 - Wiki.js (`k8s/wikijs`, `https://wiki.<domain>`) is the official documentation: theme, menus, templates and pages live in its database, not in this repo.
 - Argo CD UI: `https://argocd.<domain>`. Its read-only `homepage` account (API token in `vault_homepage_argocd_token`) feeds the Homepage widget; after rebuilding Argo CD generate a new token (`argocd account generate-token --account homepage`), save it in the vault and run `just k8s-homepage`.
