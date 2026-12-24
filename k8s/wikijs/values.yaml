@@ -1,5 +1,6 @@
 # Wiki.js on the cluster. Stateless: pages, assets and settings live in the `wikijs` database of the `postgres`
-# stack on netuno; /wiki/data is a throwaway emptyDir (no git storage target configured).
+# stack on netuno; /wiki/data is a throwaway emptyDir. Pages and assets are also synced with a private Git
+# repository (Admin → Storage → Git, kept in the database); the local clone in /wiki/data is only a cache.
 # Connection and first admin account are sealed in secrets.sealed.yaml (`just k8s-wikijs`).
 
 image:
