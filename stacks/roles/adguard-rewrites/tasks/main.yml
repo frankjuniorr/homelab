@@ -30,3 +30,23 @@
   when: (item ~ '.' ~ homelab_domain) not in (rewrites.json | map(attribute='domain') | list)
   changed_when: true
   no_log: true
+
+# Names the gateway uses to reach services outside the cluster (k8s/external).
+- name: "Name the hosts behind the cluster gateway"
+  ansible.builtin.uri:
+    url: "http://127.0.0.1:{{ adguard_ui_port }}/control/rewrite/add"
+    method: POST
+    url_username: "{{ adguard_admin_user }}"
+    url_password: "{{ vault_adguard_admin_password }}"
+    force_basic_auth: true
+    body_format: json
+    body:
+      domain: "{{ item.key }}.{{ homelab_domain }}"
+      answer: "{{ item.value }}"
+      enabled: true
+  loop: "{{ cluster_backend_hosts | dict2items }}"
+  loop_control:
+    label: "{{ item.key }}"
+  when: (item.key ~ '.' ~ homelab_domain) not in (rewrites.json | map(attribute='domain') | list)
+  changed_when: true
+  no_log: true

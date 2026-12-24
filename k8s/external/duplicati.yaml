@@ -1,0 +1,27 @@
+# netuno-host is an AdGuard rewrite (stacks/group_vars/all/stacks.yml), so no LAN address lives here.
+apiVersion: gateway.envoyproxy.io/v1alpha1
+kind: Backend
+metadata:
+  name: duplicati
+spec:
+  endpoints:
+    - fqdn:
+        hostname: netuno-host.frank.lab.io
+        port: 8200
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: duplicati
+spec:
+  parentRefs:
+    - name: homelab
+      namespace: gateway
+      sectionName: https
+  hostnames:
+    - "duplicati.frank.lab.io"
+  rules:
+    - backendRefs:
+        - group: gateway.envoyproxy.io
+          kind: Backend
+          name: duplicati

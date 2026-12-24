@@ -52,6 +52,13 @@ kubeseal_image: docker.io/bitnami/sealed-secrets-kubeseal:0.41.2   # seals clust
 cluster_gateway_ip: 192.168.1.240
 cluster_dns_names: [homepage, atuin, argocd, calm, wiki]
 
+# LAN hosts behind the cluster gateway (k8s/external): AdGuard rewrites these names to them, so the
+# manifests in the public repo carry no address from the inventory.
+cluster_backend_hosts:
+  netuno-host: "{{ netuno_ip }}"
+  terra-host: "{{ haos_ip }}"
+  proxmox-host: "{{ proxmox_ip }}"
+
 # Tailscale (Subnet Router)
 tailscale_hostname: homelab-router
 tailscale_advertise_routes: "192.168.1.0/24"
