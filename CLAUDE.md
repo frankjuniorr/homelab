@@ -98,7 +98,7 @@ VM inventory keys (and SSH aliases) are their planet names (`netuno`, `terra`), 
 
 ## Renovate
 
-`renovate.json` tracks the image versions in `stacks/group_vars/all/stacks.yml`. When a stack/image is added, add its `customManagers` entry. When the session context contains `RENOVATE_PRS_PENDING`, triage PRs: `just pr-list`, approve routine bumps (docker tags, actions, patch/minor) with `gh pr review <n> --approve --repo frankjuniorr/homelab`, skip anything with breaking changes, `git pull`, report. Use `git-specialist` for `gh` work.
+`renovate.json` tracks the image versions in `stacks/group_vars/all/stacks.yml`. When a stack/image is added, add its `customManagers` entry. A local SessionStart hook (`.claude/hooks/session-start.sh`, wired in the git-ignored `.claude/settings.local.json`; it runs `renovate-prs.sh` and `plane-tasks.sh` and shows one combined summary line per script; the Plane one lists open cards In Progress → Todo → Backlog and reads credentials from the git-ignored `.env`) triages open Renovate PRs on every new session: it approves and squash-merges small, conflict-free, non-major bumps (sensitive components such as k3s, argo-cd, cert-manager, postgres, garage only on patch bumps) and leaves the rest open. When the session context contains `RENOVATE_PRS_TRIAGED`, just report its result briefly (suggest `git pull` if something was merged) and do not redo the triage; review the "Left open" PRs by hand if the user asks (`just pr-list`). Use `git-specialist` for `gh` work.
 
 ## Agent & Skill Usage
 
