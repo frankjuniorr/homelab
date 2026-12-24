@@ -282,3 +282,7 @@ cloud-apply:
 # Formata os arquivos .tf (o CI reprova se estiverem fora do padrão)
 cloud-fmt:
     terraform fmt -recursive cloud
+
+# Cria as chaves das service accounts e as senhas do restic (1Password e Ansible Vault); não entram no state
+cloud-keys:
+    ./scripts/cloud-backup-keys.py
