@@ -16,7 +16,7 @@ glances_enabled: true
 postgres_enabled: true
 garage_enabled: true
 calm_enabled: false  # netuno stack retired (CALM runs on the cluster); its data stays in /opt/stacks/calm
-caddy_enabled: true
+caddy_enabled: false   # retired: the cluster gateway serves *.<domain>. /opt/stacks/caddy keeps the root CA
 
 # Image versions (tracked by Renovate — see renovate.json)
 adguard_image_version: "v1.0.3"

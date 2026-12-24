@@ -268,9 +268,9 @@ vm_rows+="Proxmox VE,hypervisor (bare metal),$pve\n"
 vm_rows+="Home Assistant,VM terra (HAOS),$ha\n"
 echo -e "$vm_rows" | sed '/^$/d' | gum table $TABLE_STYLE --print --columns "Service,Where,Status"
 
-# HTTPS exposure through Caddy — only for enabled services
-if flag_enabled caddy && $DOCKER_OK; then
-  subheader "🔐 URLs via Caddy"
+# HTTPS exposure through the cluster gateway
+if $DOCKER_OK; then
+  subheader "🔐 URLs"
   just --justfile "$REPO_ROOT/Justfile" --working-directory "$REPO_ROOT" urls 2>/dev/null | gum style --foreground "$COLOR_INFO"
 fi
 
