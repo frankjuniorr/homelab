@@ -210,8 +210,7 @@ urls:
     printf "%-16s %s\n" "Homepage"       "https://homepage.$domain"
     printf "%-16s %s\n" "Atuin (sync)"   "https://atuin.$domain"
     printf "%-16s %s\n" "Argo CD"        "https://argocd.$domain"
-    enabled calm      && printf "%-16s %s\n" "CALM"           "https://calm.$domain"
-    printf "%-16s %s\n" "CALM (cluster)" "https://calm-k8s.$domain"
+    printf "%-16s %s\n" "CALM"           "https://calm.$domain"
     printf "%-16s %s\n" "Home Assistant" "https://ha.$domain"
 
 # TUI interativa para revisar/aprovar/mergear PRs (requer gum)
