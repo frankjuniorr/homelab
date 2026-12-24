@@ -18,6 +18,7 @@ Proxmox VMs   docker-compose on netuno
 | `infra/` | Proxmox layer: cloud-init template, VMs `netuno` (Docker host) and `terra` (Home Assistant OS, incl. its apps), daily `vzdump`, Docker install, local SSH/`/etc/hosts`, local Samba mount of HA | `infra/CLAUDE.md` |
 | `stacks/` | Workload layer: compose stacks on `netuno` — AdGuard, Tailscale, Duplicati, Glances (monitor), PostgreSQL (central database for the cluster apps), Garage (S3 object storage for the cluster apps), CALM (disabled, moved to the cluster), Caddy (disabled, replaced by the cluster gateway) | `stacks/CLAUDE.md` |
 | `k8s/` | GitOps: `bootstrap/root.yaml` (app of apps), `apps/` (one Argo CD Application per component), `argocd/` (Argo CD itself). Argo CD reads `main` from GitHub. Secrets only as SealedSecret — plain `Secret` manifests are blocked by the guard. | |
+| `cloud/` | GCP with Terraform: offsite backup buckets, service accounts, budget and storage alerts. Applied by hand with `just cloud-plan` / `cloud-apply`. | `cloud/CLAUDE.md` |
 | `shared/` | Single inventory `hosts.yaml` (Ansible-Vault encrypted) + `hosts.sample.yaml` + the `beautiful_output` callback plugin | below |
 | `scripts/` | `check_dependencies.sh`, `doctor.sh`, `pre-commit.sh`, `pr-review.sh`, icon tools | |
 | `images/` | Icons used in Proxmox notes | |
@@ -39,6 +40,7 @@ just init              # Hook + dependency check + Galaxy collections + local SS
 
 # Deploy
 just deploy            # infra → stacks
+just cloud-plan        # preview the GCP resources (cloud/); `just cloud-apply` applies the saved plan
 just deploy-infra      # VMs, daily vzdump job, Docker on netuno (template 900 is deleted at the end)
 just deploy-argocd     # one-time bootstrap of Argo CD + root app (kubectl + ~/.kube/homelab.yaml); after that, merge to main to deploy
 just k8s-homepage      # render + seal the cluster Homepage secrets (services.yaml from the vault); commit the result

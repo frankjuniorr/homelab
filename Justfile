@@ -259,3 +259,22 @@ release VERSION:
     git tag -a "$tag" -m "$tag"
     git push --atomic origin "$branch" "$tag"
     echo "==> pushed $tag, the release workflow takes it from here: gh run list --branch $tag"
+
+############################################################################
+# CLOUD (GCP, Terraform in cloud/)
+############################################################################
+# Autentica no GCP (credencial de aplicação usada pelo Terraform)
+cloud-login:
+    gcloud auth application-default login
+
+# Inicializa o Terraform com o bucket de state (cloud/backend.hcl)
+cloud-init:
+    terraform -chdir=cloud init -backend-config=backend.hcl
+
+# Mostra o que mudaria na GCP e salva o plano
+cloud-plan:
+    terraform -chdir=cloud plan -out=tfplan
+
+# Aplica o plano salvo pelo cloud-plan
+cloud-apply:
+    terraform -chdir=cloud apply tfplan

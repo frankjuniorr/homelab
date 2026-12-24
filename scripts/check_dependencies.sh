@@ -37,6 +37,8 @@ os_commands=(
   "ansible" # Ansible
   "python3" # Python
   "pip3"    # pip3
+  "terraform" # cloud/ (GCP)
+  "gcloud"    # GCP credentials for Terraform
 )
 
 python_libs=(
