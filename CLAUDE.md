@@ -120,9 +120,9 @@ Run independent agent tasks in parallel.
 
 ## Documentation Sync (Wiki.js)
 
-The project's reference documentation is the Wiki.js running on the cluster: `https://wiki.<domain>`, pages under `homelab/` (the reference page of this repo is `homelab/monorepo`). It replaces the former Obsidian note, which is no longer updated. Consult it when in doubt.
+The project's reference documentation is the Wiki.js running on the cluster: `https://wiki.<domain>`, pages under `homelab/` (the hub is `homelab/visao-geral`, with `homelab/arquitetura`, `repositorio`, `operacao`, `kubernetes`, `rede-e-tls`, `backup` and `servicos/*`). It replaces the former Obsidian note, which is no longer updated. Consult it when in doubt.
 
-**Whenever a commit closes an implementation** (new/changed role, stack, `just` command, inventory/vault key, architecture or convention), **before committing**, review `homelab/monorepo` and the related pages and update them so they match the change. Always do this — don't skip it for "small" changes; if nothing needs updating, say so explicitly. Mention in the final report what was updated. If the wiki cannot be reached (no access token), say so and give the text to add. Never put secrets or real values from the encrypted inventory into a page.
+**Whenever a commit closes an implementation** (new/changed role, stack, `just` command, inventory/vault key, architecture or convention), **before committing**, review the related pages and update them so they match the change. Always do this — don't skip it for "small" changes; if nothing needs updating, say so explicitly. Mention in the final report what was updated. If the wiki cannot be reached (no access token), say so and give the text to add. Never put secrets or real values from the encrypted inventory into a page.
 
 ## Gotchas
 
