@@ -1,7 +1,8 @@
 # Duplicati — versioned, encrypted, deduplicated backups (replaces rclone/rsync mirroring).
 # Sources are mounted READ-ONLY under /source; local destination under /backups.
 #
-# Web UI bound to 127.0.0.1:{{ duplicati_ui_port }}, exposed to the LAN only through Caddy (https://duplicati.{{ homelab_domain }}).
+# Web UI on port {{ duplicati_ui_port }}, exposed to the LAN only through a reverse proxy (https://duplicati.{{ homelab_domain }}):
+# Caddy on 127.0.0.1, or the cluster gateway on {{ netuno_ip }} (duplicati-port-firewall lets only the cluster nodes in).
 # WEBSERVICE_ALLOWED_HOSTNAMES: Duplicati rejects unknown Host headers — the Caddy name + the container name (former Homepage status check).
 # The backup job itself is created by hand in the UI: see the runbook in stacks/CLAUDE.md ("Duplicati job runbook").
 # Caveat: Duplicati does not take consistent database dumps. Each SQLite/DB stack dumps into a folder under /opt/stacks
@@ -23,4 +24,5 @@ services:
       - {{ docker_stacks_root }}:/source:ro
     ports:
       - "127.0.0.1:{{ duplicati_ui_port }}:8200"
+      - "{{ netuno_ip }}:{{ duplicati_ui_port }}:8200"   # cluster gateway; host rules drop everyone else
     restart: unless-stopped

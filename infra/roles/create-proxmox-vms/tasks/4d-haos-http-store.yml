@@ -1,6 +1,7 @@
 # Included once per host of the `haos_hosts` group (loop var: haos_host).
 # HA >= 2026.11 stores the HTTP settings in /config/.storage/http and ignores `http:` in YAML after the first
-# migration. Reverse-proxy trust for Caddy (netuno) is therefore patched in that store, with the core STOPPED
+# migration. Reverse-proxy trust for Caddy (netuno) and the cluster gateway (its traffic leaves through the
+# node IPs) is therefore patched in that store, with the core STOPPED
 # (HA would otherwise keep its in-memory copy). Idempotent: only acts when the store differs.
 - name: "Read the stored HTTP config"
   ansible.builtin.command: >-
@@ -11,20 +12,20 @@
 
 - name: "Compute whether the stored HTTP config needs the proxy settings"
   ansible.builtin.set_fact:
-    haos_proxy_ip: "{{ hostvars[groups['docker_hosts'][0]].ansible_host }}"
+    haos_proxy_ips: "{{ (groups['docker_hosts'] + groups['k8s_hosts']) | map('extract', hostvars, 'ansible_host') | sort }}"
     haos_http_stable: "{{ ((haos_http_raw.stdout | from_json)['out-data'] | from_json)['data']['stable'] }}"
 
 - name: "Patch the stored HTTP config (core stopped), then start Home Assistant Core"
   when: >-
     not (haos_http_stable.use_x_forwarded_for | default(false)) or
-    (haos_http_stable.trusted_proxies | default([])) != [haos_proxy_ip]
+    (haos_http_stable.trusted_proxies | default([]) | sort) != haos_proxy_ips
   vars:
     haos_http_patch: |
       import json
       p = "/config/.storage/http"
       d = json.load(open(p))
       d["data"]["stable"]["use_x_forwarded_for"] = True
-      d["data"]["stable"]["trusted_proxies"] = ["{{ haos_proxy_ip }}"]
+      d["data"]["stable"]["trusted_proxies"] = {{ haos_proxy_ips | to_json }}
       json.dump(d, open(p, "w"), indent=2)
   block:
     - name: "Stop Home Assistant Core"

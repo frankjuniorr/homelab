@@ -1,8 +1,9 @@
 # Glances — quick, lightweight monitor of the Docker host (CPU, RAM, disk, network, containers).
-# Web UI on 127.0.0.1:{{ glances_ui_port }}, exposed to the LAN only through Caddy (https://glances.{{ homelab_domain }}).
+# Web UI on port {{ glances_ui_port }}, exposed to the LAN only through a reverse proxy (https://glances.{{ homelab_domain }}):
+# Caddy on 127.0.0.1, or the cluster gateway on {{ netuno_ip }} (glances-port-firewall lets only the cluster nodes in).
 # Host PID namespace + /proc view so it reports netuno itself (not just its own container);
 # the Docker socket is mounted read-only so it can list/inspect containers (it cannot control them via Glances).
-# Glances has no authentication by default — keep it behind Caddy/LAN, never publish the port publicly.
+# Glances has no authentication by default — never remove the firewall entry of this stack (stacks.yml).
 services:
   glances:
     image: nicolargo/glances:{{ glances_image_version }}
@@ -17,4 +18,5 @@ services:
       - /etc/os-release:/etc/os-release:ro
     ports:
       - "127.0.0.1:{{ glances_ui_port }}:61208"
+      - "{{ netuno_ip }}:{{ glances_ui_port }}:61208"   # cluster gateway; host rules drop everyone else
     restart: unless-stopped
