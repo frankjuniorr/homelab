@@ -6,7 +6,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 `homelab` is a **monorepo** (public on GitHub) that provisions and runs a personal homelab on **Proxmox**: Ansible creates the VMs, docker-compose stacks run the services. It replaces the former `homelab-iac` and `homelab-deploys` repos (archived).
 
-**Current scope = Phase 1 (Foundation) + the early start of the user-apps phase + the start of the Kubernetes phase + Garage object storage** (cluster VMs, K3s, Argo CD, Sealed Secrets, MetalLB, Envoy Gateway and cert-manager; apps on it: Homepage, Atuin and CALM) (first user app: CALM, on the cluster; its former netuno stack is disabled; more user apps will come soon, on the cluster, always as Helm charts kept in this repo). The other later phases (media/cloud, Kubernetes + GitOps, monitoring) are re-introduced gradually, **one phase at a time**. Do not add code for phases that are not being implemented.
+**Current scope = Phase 1 (Foundation) + the early start of the user-apps phase + the start of the Kubernetes phase + Garage object storage** (cluster VMs, K3s, Argo CD, Sealed Secrets, MetalLB, Envoy Gateway and cert-manager; apps on it: Homepage, Atuin, CALM and Wiki.js) (first user app: CALM, on the cluster; its former netuno stack is disabled; more user apps will come soon, on the cluster, always as Helm charts kept in this repo). The other later phases (media/cloud, Kubernetes + GitOps, monitoring) are re-introduced gradually, **one phase at a time**. Do not add code for phases that are not being implemented.
 
 ```
 infra/    →  stacks/    →  k8s/ (Argo CD, from main)
@@ -43,6 +43,7 @@ just deploy-infra      # VMs, daily vzdump job, Docker on netuno (template 900 i
 just deploy-argocd     # one-time bootstrap of Argo CD + root app (kubectl + ~/.kube/homelab.yaml); after that, merge to main to deploy
 just k8s-homepage      # render + seal the cluster Homepage secrets (services.yaml from the vault); commit the result
 just k8s-atuin         # seal the Atuin database connection (only when the password or netuno IP change)
+just k8s-wikijs        # seal the Wiki.js database connection and first admin account
 just k8s-calm          # seal the CALM connections (PostgreSQL, Garage, optional tokens; only when they change)
 just k8s-ca            # create/renew the cluster's intermediate CA (SealedSecret); valid 3 years
 just deploy-k8s        # install/upgrade K3s on the cluster nodes (also part of deploy-infra); kubeconfig in ~/.kube/homelab.yaml
@@ -127,6 +128,7 @@ The project's reference documentation lives in the Brain vault: `obsidian://open
 
 - User apps run on the cluster **as Helm charts, and every chart lives in this repo**; app repos only publish images and bump the tag in the chart values here. CALM runs on the cluster (`k8s/calm`, `https://calm.<domain>`). The netuno compose stack is disabled (`calm_enabled: false`): `/opt/stacks/calm` keeps the data as of the migration, which gets no later changes — do not re-enable it or delete it without asking.
 - DNS names served by the cluster are listed in `cluster_dns_names` (stacks.yml; AdGuard rewrites them to the gateway, added by the `adguard` tag; removing a stale rewrite is manual). Pods resolve the internal domain through AdGuard (CoreDNS override written by the k3s role).
+- Wiki.js (`k8s/wikijs`, `https://wiki.<domain>`) is the official documentation: theme, menus, templates and pages live in its database, not in this repo.
 - Argo CD UI: `https://argocd.<domain>`. Its read-only `homepage` account (API token in `vault_homepage_argocd_token`) feeds the Homepage widget; after rebuilding Argo CD generate a new token (`argocd account generate-token --account homepage`), save it in the vault and run `just k8s-homepage`.
 - Homepage lives in `k8s/homepage/` (`config/` in plain text; `services.yaml.j2` is sealed by `just k8s-homepage`, run it after editing it or `vault_homepage_vps_links`).
 - Cluster TLS: cert-manager issues from an intermediate CA signed by Caddy's root (name-constrained to the homelab domain; the root key stays on netuno). Renew with `just k8s-ca` before 3 years. Rebuilding Caddy's CA or the Sealed Secrets key requires running it again.

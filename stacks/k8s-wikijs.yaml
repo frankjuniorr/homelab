@@ -1,0 +1,27 @@
+# Seals the environment of Wiki.js on the cluster (k8s/wikijs/secrets.sealed.yaml): PostgreSQL on netuno and
+# the administrator account created on the first start against an empty database. Run with `just k8s-wikijs`.
+- name: "Seal the Wiki.js secrets for the cluster"
+  hosts: localhost
+  gather_facts: false
+  tasks:
+    - name: "Assert that every required secret is defined and not empty"
+      ansible.builtin.assert:
+        that:
+          - lookup('ansible.builtin.vars', item, default='') | length > 0
+        fail_msg: "Required variable '{{ item }}' is missing or empty (add it with: just secrets-edit stacks)"
+        quiet: true
+      loop: [vault_postgres_wikijs_password, vault_wikijs_admin_email, vault_wikijs_admin_password]
+      no_log: true
+
+    - name: "Seal and write the secrets"
+      ansible.builtin.include_tasks: tasks/seal-secrets.yml
+      vars:
+        seal_namespace: wikijs
+        seal_recipe: k8s-wikijs
+        seal_out_file: "{{ playbook_dir }}/../k8s/wikijs/secrets.sealed.yaml"
+        seal_secrets:
+          - name: wikijs-env
+            data:
+              DATABASE_URL: "postgres://wikijs:{{ vault_postgres_wikijs_password | urlencode | replace('/', '%2F') }}@{{ netuno_ip }}:{{ postgres_port }}/wikijs"
+              ADMIN_EMAIL: "{{ vault_wikijs_admin_email }}"
+              ADMIN_PASS: "{{ vault_wikijs_admin_password }}"
