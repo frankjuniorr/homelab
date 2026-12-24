@@ -278,3 +278,7 @@ cloud-plan:
 # Aplica o plano salvo pelo cloud-plan
 cloud-apply:
     terraform -chdir=cloud apply tfplan
+
+# Formata os arquivos .tf (o CI reprova se estiverem fora do padrão)
+cloud-fmt:
+    terraform fmt -recursive cloud

@@ -100,7 +100,7 @@ just deploy            # infra → stacks
 | `just k8s-calm` | Seal the database, object storage and integration secrets of the CALM running on the cluster. |
 | `just deploy-stacks [adguard\|tailscale\|duplicati\|glances\|postgres\|garage\|calm\|caddy]` | Stacks layer only (or a single stack). |
 | `just update` / `update-guests` / `update-proxmox` | OS updates. |
-| `just cloud-login` / `cloud-init` / `cloud-plan` / `cloud-apply` | GCP resources with Terraform: authenticate, initialize, preview, apply the saved plan (see `cloud/CLAUDE.md`). |
+| `just cloud-login` / `cloud-init` / `cloud-plan` / `cloud-apply` / `cloud-fmt` | GCP resources with Terraform: authenticate, initialize, preview, apply the saved plan, format (checked by CI) (see `cloud/CLAUDE.md`). |
 | `just start` / `just stop` | Power the VMs on / off. |
 | `just destroy` / `just destroy-infra` | Tear everything down / only the VMs. |
 | `just secrets-edit\|view\|encrypt\|decrypt [hosts\|stacks]` | Manage the encrypted files. |

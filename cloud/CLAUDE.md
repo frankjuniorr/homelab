@@ -7,6 +7,7 @@ just cloud-login   # Application Default Credentials
 just cloud-init    # needs backend.hcl (copy backend.hcl.example)
 just cloud-plan    # needs terraform.tfvars (copy terraform.tfvars.example)
 just cloud-apply   # applies the saved plan
+just cloud-fmt     # format; CI (.github/workflows/terraform.yml) fails on unformatted .tf files
 ```
 
 | Module | Creates |
