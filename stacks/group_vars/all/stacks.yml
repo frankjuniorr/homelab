@@ -50,7 +50,7 @@ kubeseal_image: docker.io/bitnami/sealed-secrets-kubeseal:0.41.2   # seals clust
 
 # Names already served by the Kubernetes cluster: AdGuard rewrites them to the gateway instead of netuno
 cluster_gateway_ip: 192.168.1.240
-cluster_dns_names: [homepage, atuin, argocd, calm, wiki, glances, duplicati, adguard]
+cluster_dns_names: [homepage, atuin, argocd, calm, wiki, glances, duplicati, adguard, proxmox, ha]
 
 # LAN hosts behind the cluster gateway (k8s/external): AdGuard rewrites these names to them, so the
 # manifests in the public repo carry no address from the inventory.
