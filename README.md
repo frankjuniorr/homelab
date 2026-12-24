@@ -47,6 +47,7 @@ The **user-apps phase has started early** with CALM; more user apps will follow 
 homelab/
 ├── infra/      # Ansible: Proxmox template, VMs (netuno, terra, K8s nodes), VM notes, daily vzdump job, Docker install, local SSH
 ├── stacks/     # Ansible + compose: AdGuard, Tailscale, Duplicati, Glances, PostgreSQL, Garage, CALM, Caddy on netuno
+├── cloud/      # Terraform: GCP buckets for offsite backup, service accounts, budget and storage alerts
 ├── shared/     # single inventory (Ansible-Vault encrypted) + sample + callback plugin
 ├── scripts/    # dependency check, doctor, pre-commit hook + secrets guard (check-secrets.py), PR review
 ├── images/     # icons used in Proxmox notes
@@ -64,6 +65,7 @@ homelab/
 | [Ansible](https://www.ansible.com/) | Orchestration (includes Ansible-Vault). |
 | [1Password CLI](https://developer.1password.com/docs/cli/) | Retrieves the SSH keypair. |
 | Python 3 + `paramiko`, `proxmoxer`, `requests`, `watchdog` | Custom SSH module, Proxmox API, output plugin (checked by `just init`). |
+| [Terraform](https://developer.hashicorp.com/terraform) + [gcloud](https://cloud.google.com/sdk) | Cloud resources in `cloud/`. |
 | [gum](https://github.com/charmbracelet/gum) | Optional: `just doctor` and `just pr-review`. |
 
 ---
@@ -98,6 +100,7 @@ just deploy            # infra → stacks
 | `just k8s-calm` | Seal the database, object storage and integration secrets of the CALM running on the cluster. |
 | `just deploy-stacks [adguard\|tailscale\|duplicati\|glances\|postgres\|garage\|calm\|caddy]` | Stacks layer only (or a single stack). |
 | `just update` / `update-guests` / `update-proxmox` | OS updates. |
+| `just cloud-login` / `cloud-init` / `cloud-plan` / `cloud-apply` / `cloud-fmt` | GCP resources with Terraform: authenticate, initialize, preview, apply the saved plan, format (checked by CI) (see `cloud/CLAUDE.md`). |
 | `just start` / `just stop` | Power the VMs on / off. |
 | `just destroy` / `just destroy-infra` | Tear everything down / only the VMs. |
 | `just secrets-edit\|view\|encrypt\|decrypt [hosts\|stacks]` | Manage the encrypted files. |

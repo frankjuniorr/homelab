@@ -1,0 +1,25 @@
+name: Terraform
+
+on:
+  pull_request:
+    paths: ["**/*.tf"]
+  push:
+    branches: [main]
+    paths: ["**/*.tf"]
+
+permissions:
+  contents: read
+
+jobs:
+  fmt:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: hashicorp/setup-terraform@v4
+        with:
+          terraform_wrapper: false
+
+      # Fails and shows the diff; fix locally with `just cloud-fmt`
+      - name: Check formatting
+        run: terraform fmt -check -recursive -diff

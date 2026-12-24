@@ -18,6 +18,7 @@ Proxmox VMs   docker-compose on netuno
 | `infra/` | Proxmox layer: cloud-init template, VMs `netuno` (Docker host) and `terra` (Home Assistant OS, incl. its apps), daily `vzdump`, Docker install, local SSH/`/etc/hosts`, local Samba mount of HA | `infra/CLAUDE.md` |
 | `stacks/` | Workload layer: compose stacks on `netuno` — AdGuard, Tailscale, Duplicati, Glances (monitor), PostgreSQL (central database for the cluster apps), Garage (S3 object storage for the cluster apps), CALM (disabled, moved to the cluster), Caddy (disabled, replaced by the cluster gateway) | `stacks/CLAUDE.md` |
 | `k8s/` | GitOps: `bootstrap/root.yaml` (app of apps), `apps/` (one Argo CD Application per component), `argocd/` (Argo CD itself). Argo CD reads `main` from GitHub. Secrets only as SealedSecret — plain `Secret` manifests are blocked by the guard. | |
+| `cloud/` | GCP with Terraform: offsite backup buckets, service accounts, budget and storage alerts. Applied by hand with `just cloud-plan` / `cloud-apply`. | `cloud/CLAUDE.md` |
 | `shared/` | Single inventory `hosts.yaml` (Ansible-Vault encrypted) + `hosts.sample.yaml` + the `beautiful_output` callback plugin | below |
 | `scripts/` | `check_dependencies.sh`, `doctor.sh`, `pre-commit.sh`, `pr-review.sh`, icon tools | |
 | `images/` | Icons used in Proxmox notes | |
@@ -39,6 +40,7 @@ just init              # Hook + dependency check + Galaxy collections + local SS
 
 # Deploy
 just deploy            # infra → stacks
+just cloud-plan        # preview the GCP resources (cloud/); `just cloud-apply` applies the saved plan
 just deploy-infra      # VMs, daily vzdump job, Docker on netuno (template 900 is deleted at the end)
 just deploy-argocd     # one-time bootstrap of Argo CD + root app (kubectl + ~/.kube/homelab.yaml); after that, merge to main to deploy
 just k8s-homepage      # render + seal the cluster Homepage secrets (services.yaml from the vault); commit the result
@@ -129,7 +131,7 @@ The project's reference documentation is the Wiki.js running on the cluster: `ht
 - User apps run on the cluster **as Helm charts, and every chart lives in this repo**; app repos only publish images and bump the tag in the chart values here. CALM runs on the cluster (`k8s/calm`, `https://calm.<domain>`). The netuno compose stack is disabled (`calm_enabled: false`): `/opt/stacks/calm` keeps the data as of the migration, which gets no later changes — do not re-enable it or delete it without asking.
 - LAN services behind the cluster gateway (Proxmox, AdGuard, Duplicati, Glances, Home Assistant) are declared in `k8s/external/` (see `stacks/CLAUDE.md`).
 - DNS names served by the cluster are listed in `cluster_dns_names` (stacks.yml; AdGuard rewrites them to the gateway, added by the `adguard` tag; removing a stale rewrite is manual). Pods resolve the internal domain through AdGuard (CoreDNS override written by the k3s role).
-- Wiki.js (`k8s/wikijs`, `https://wiki.<domain>`) is the official documentation: theme, menus, templates and pages live in its database, not in this repo.
+- Wiki.js (`k8s/wikijs`, `https://wiki.<domain>`) is the official documentation: theme, menus and settings live in its database; pages and assets are also synced both ways with the private `homelab-wiki` repo (Git storage), none of it in this repo.
 - Argo CD UI: `https://argocd.<domain>`. Its read-only `homepage` account (API token in `vault_homepage_argocd_token`) feeds the Homepage widget; after rebuilding Argo CD generate a new token (`argocd account generate-token --account homepage`), save it in the vault and run `just k8s-homepage`.
 - Homepage lives in `k8s/homepage/` (`config/` in plain text; `services.yaml.j2` is sealed by `just k8s-homepage`, run it after editing it or `vault_homepage_vps_links`).
 - Cluster TLS: cert-manager issues from an intermediate CA signed by Caddy's root (name-constrained to the homelab domain; the root key stays on netuno). Renew with `just k8s-ca` before 3 years. Rebuilding Caddy's CA or the Sealed Secrets key requires running it again.
