@@ -247,6 +247,16 @@ if flag_enabled garage && $DOCKER_OK; then
   fi
 fi
 
+# Same for the UIs that the cluster gateway reaches on netuno (no flag: the rules are harmless when disabled)
+for stack in glances duplicati; do
+  flag_enabled "$stack" && $DOCKER_OK || continue
+  if ssh -q netuno "sudo -n iptables -t raw -S PREROUTING 2>/dev/null | grep -q ${stack^^}-PORT"; then
+    gum style --foreground "$COLOR_SUCCESS" "🟢 ${stack} port restricted to the cluster nodes"
+  else
+    gum style --foreground "$COLOR_ERROR" "🔴 ${stack} port NOT restricted (check: systemctl status ${stack}-port-firewall)"
+  fi
+done
+
 # Services living in their own VM / on the hypervisor (not docker, no feature flag)
 subheader "🖥️ VM & host services"
 ha_code=$(http_code "http://terra")

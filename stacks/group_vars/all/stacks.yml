@@ -57,10 +57,10 @@ tailscale_hostname: homelab-router
 tailscale_advertise_routes: "192.168.1.0/24"
 tailscale_tag: "tag:homelab"
 
-# Duplicati (bound to 127.0.0.1; reached through Caddy)
+# Duplicati (127.0.0.1 for Caddy; netuno_ip for the cluster gateway, cluster nodes only)
 duplicati_ui_port: 8200
 
-# Glances (bound to 127.0.0.1; reached through Caddy)
+# Glances (127.0.0.1 for Caddy; netuno_ip for the cluster gateway, cluster nodes only)
 glances_ui_port: 61208
 glances_container_port: 61208   # port inside the container
 
@@ -112,8 +112,14 @@ docker_stacks:
     env:
       DUPLICATI_UI_PASSWORD: "{{ vault_duplicati_ui_password }}"
       SETTINGS_ENCRYPTION_KEY: "{{ vault_duplicati_settings_key }}"
+    firewall:   # the port on netuno_ip is reachable only from the cluster nodes
+      port: "{{ duplicati_ui_port }}"
+      sources: "{{ groups['k8s_hosts'] | map('extract', hostvars, 'ansible_host') | list }}"
   - name: glances
     enabled: "{{ glances_enabled }}"
+    firewall:   # no authentication: the port on netuno_ip is reachable only from the cluster nodes
+      port: "{{ glances_ui_port }}"
+      sources: "{{ groups['k8s_hosts'] | map('extract', hostvars, 'ansible_host') | list }}"
   - name: postgres
     enabled: "{{ postgres_enabled }}"
     data_dirs: [data, conf, backup]
