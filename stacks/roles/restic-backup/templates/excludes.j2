@@ -1,0 +1,9 @@
+# {{ ansible_managed }}
+# Live data: the database dumps and the object mirror are what gets backed up
+{{ docker_stacks_dir }}/postgres/data
+{{ docker_stacks_dir }}/garage/data
+{{ docker_stacks_dir }}/garage/meta
+# Has its own off-site job
+{{ docker_stacks_dir }}/duplicati
+# Large and disposable
+{{ docker_stacks_dir }}/adguard/data/work/data/querylog.json*

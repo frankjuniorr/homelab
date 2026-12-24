@@ -236,6 +236,23 @@ if flag_enabled garage; then
 else
   dump_rows+="garage,/opt/stacks/garage/backup,⚪ disabled\n"
 fi
+if flag_enabled backup; then
+  # written by homelab-backup only when the upload and every freshness check succeeded
+  newest=$(ssh -q netuno "sudo -n find /var/lib/homelab-backup -maxdepth 1 -name 'last-success' -printf '%T@' 2>/dev/null")
+  if [[ -z "$newest" ]]; then
+    dump_state="🔴 never succeeded (check: journalctl -u homelab-backup)"
+  else
+    age_h=$(( ($(date +%s) - ${newest%%.*}) / 3600 ))
+    if (( age_h <= DUMP_MAX_AGE_HOURS )); then
+      dump_state="🟢 uploaded ${age_h}h ago"
+    else
+      dump_state="🔴 stale: uploaded ${age_h}h ago > ${DUMP_MAX_AGE_HOURS}h — check: journalctl -u homelab-backup"
+    fi
+  fi
+  dump_rows+="offsite (restic),gs bucket,${dump_state//,/;}\n"
+else
+  dump_rows+="offsite (restic),gs bucket,⚪ disabled\n"
+fi
 echo -e "$dump_rows" | sed '/^$/d' | gum table $TABLE_STYLE --print --columns "Stack,Dump dir,Newest dump"
 
 # The S3 port is restricted by host rules (unit garage-port-firewall); without them it is open to the LAN

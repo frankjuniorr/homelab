@@ -12,7 +12,7 @@ just deploy-stacks → stacks/main.yaml → role docker-stacks → SSH → /opt/
 
 ## Layout
 
-- `main.yaml` — one `docker-stacks` role run per stack (`stack_name`), tags `docker-stacks` + the stack name. Order: adguard → tailscale → duplicati → glances → postgres → garage → calm → caddy.
+- `main.yaml` — one `docker-stacks` role run per stack (`stack_name`), tags `docker-stacks` + the stack name. Order: adguard → tailscale → duplicati → glances → postgres → garage → calm → caddy → backup (role `restic-backup`).
 - `group_vars/all/stacks.yml` — source of truth: `docker_stacks` list (dirs, required vars, env, seed templates), pinned image versions (Renovate-tracked), `haos_ip` (derived from `shared/hosts.yaml`).
 - `group_vars/all/vars.yml` — domain (`homelab_domain`, internal; there is no public domain).
 - `group_vars/all/vault.yml` — encrypted stack secrets.
@@ -74,6 +74,15 @@ Helm chart in `k8s/wikijs/` (Argo CD app `k8s/apps/wikijs.yaml`, namespace `wiki
 ## Vault keys (`stacks/group_vars/all/vault.yml`)
 
 `vault_adguard_admin_password` (reference copy), `vault_adguard_admin_password_hash` (bcrypt, used by AdGuard), `vault_tailscale_authkey`, `vault_duplicati_ui_password`, `vault_duplicati_settings_key`, `vault_homepage_vps_links` (list of `{name, href, icon}` shown in Homepage), optional `vault_calm_discogs_token` / `vault_calm_apify_token` / `vault_calm_spotify_client_id` / `vault_calm_spotify_client_secret` (CALM integrations; empty when absent), `vault_postgres_superuser_password` / `vault_postgres_atuin_password` / `vault_postgres_calm_password`, `vault_garage_rpc_secret` (64 hex) / `vault_garage_calm_access_key` (`GK` + 24 hex) / `vault_garage_calm_secret_key` (64 hex). Edit with `just secrets-edit stacks`.
+
+## Offsite backup (restic)
+
+Role `restic-backup` (`just deploy-stacks backup`, flag `backup_enabled`): a systemd timer on netuno (04:45, `homelab-backup.service`) sends `/opt/stacks` to the `restic-homelab` bucket (`cloud/`). Database data dirs, the Garage data/meta, Duplicati and the AdGuard query log are excluded: the dumps and the bucket mirror are what gets copied. The run fails (and pings healthchecks.io `/fail`) when the upload fails or a dump or the mirror is older than 26 h; `restic check` runs on Sundays.
+
+- The key on netuno reads and creates, never deletes. Retention (7 daily, 4 weekly, 6 monthly) runs from the control machine: `just backup-prune` (prune key from 1Password; `--dry-run` to preview). It is manual for now.
+- On netuno: `sudo restic-homelab snapshots`, `sudo systemctl start homelab-backup`, `journalctl -u homelab-backup`, `sudo homelab-backup --test-alert`.
+- Restore: `sudo restic-homelab restore latest --target /var/tmp/restore --include /opt/stacks/<dir>`; databases then follow the PostgreSQL restore runbook.
+- Without netuno: any machine with restic, the key `restic-homelab` and the repository password (both in 1Password), repository `gs:<bucket>:/`.
 
 ## Duplicati job runbook (manual, in the UI)
 

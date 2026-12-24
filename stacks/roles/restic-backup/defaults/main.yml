@@ -1,0 +1,3 @@
+---
+# Same value as infra/roles/docker-host
+docker_stacks_dir: /opt/stacks
