@@ -20,7 +20,7 @@ caddy_enabled: true
 
 # Image versions (tracked by Renovate — see renovate.json)
 adguard_image_version: "v1.0.3"
-tailscale_image_version: "v1.106.5"
+tailscale_image_version: "v1.106.6"
 duplicati_image_version: "2.4.1"
 glances_image_version: "5.0.0-full"
 postgres_image_version: "18.7"   # major upgrades need a dump/restore (Renovate majors are disabled)
