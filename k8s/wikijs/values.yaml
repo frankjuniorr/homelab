@@ -1,0 +1,26 @@
+# Wiki.js on the cluster. Stateless: pages, assets and settings live in the `wikijs` database of the `postgres`
+# stack on netuno; /wiki/data is a throwaway emptyDir (no git storage target configured).
+# Connection and first admin account are sealed in secrets.sealed.yaml (`just k8s-wikijs`).
+
+image:
+  repository: ghcr.io/requarks/wiki
+  tag: "3.12.0"
+  pullPolicy: IfNotPresent
+
+hostname: wiki.frank.lab.io   # AdGuard rewrite to the gateway: `cluster_dns_names` in stacks.yml
+
+gateway:
+  name: homelab
+  namespace: gateway
+  sectionName: https
+
+secretName: wikijs-env   # Secret created from secrets.sealed.yaml
+
+timezone: America/Recife
+
+resources:
+  requests:
+    cpu: 50m
+    memory: 384Mi
+  limits:
+    memory: 1536Mi

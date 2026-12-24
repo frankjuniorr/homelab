@@ -92,6 +92,10 @@ k8s-atuin: secrets-encrypt
 k8s-calm: secrets-encrypt
     cd stacks && {{ansible_cmd}} k8s-calm.yaml
 
+# Gera e sela o ambiente do Wiki.js (Postgres e conta admin inicial) em k8s/wikijs/secrets.sealed.yaml
+k8s-wikijs: secrets-encrypt
+    cd stacks && {{ansible_cmd}} k8s-wikijs.yaml
+
 # Instala/configura/inicia os apps do Home Assistant declarados em haos_addons (File editor, Samba, Terminal & SSH)
 deploy-ha-addons:
     cd infra && {{ansible_cmd}} main.yaml --tags "haos-addons"
