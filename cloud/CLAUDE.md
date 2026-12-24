@@ -7,6 +7,7 @@ just cloud-login   # Application Default Credentials
 just cloud-init    # needs backend.hcl (copy backend.hcl.example)
 just cloud-plan    # needs terraform.tfvars (copy terraform.tfvars.example)
 just cloud-apply   # applies the saved plan
+just cloud-keys    # keys and restic passwords into 1Password and the vault (see below)
 just cloud-fmt     # format; CI (.github/workflows/terraform.yml) fails on unformatted .tf files
 ```
 
@@ -23,3 +24,13 @@ just cloud-fmt     # format; CI (.github/workflows/terraform.yml) fails on unfor
 - **Free tier:** `us-east1`, `us-west1` or `us-central1`, Standard class, 5 GiB in total. Old versions and soft-deleted objects count against it.
 - **Never commit** `terraform.tfvars`, `backend.hcl`, plans or state (public repo), and never create service account keys in Terraform (they would be stored in the state).
 - Commit `.terraform.lock.hcl`.
+
+## Service account keys (`just cloud-keys`)
+
+The organization policy `iam.disableServiceAccountKeyCreation` blocks new keys (JSON and HMAC). To create or rotate them, lift it for this project only and restore it right after; existing keys keep working. It needs `roles/orgpolicy.policyAdmin` on the organization (grant it for the operation and remove it).
+
+```bash
+gcloud resource-manager org-policies disable-enforce iam.disableServiceAccountKeyCreation --project=<id>
+just cloud-keys
+gcloud resource-manager org-policies delete iam.disableServiceAccountKeyCreation --project=<id>
+```
