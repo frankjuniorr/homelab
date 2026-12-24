@@ -35,7 +35,7 @@ This monorepo replaces the former `homelab-iac` and `homelab-deploys` repositori
 | **Garage** | S3 object storage for the apps on the Kubernetes cluster (only the nodes may connect; daily bucket mirror) |
 | **CALM** | Collections catalog — first user app. On the Kubernetes cluster (Helm chart in `k8s/calm`, data in PostgreSQL and Garage). The former compose stack on `netuno` is disabled; its data is kept there |
 
-Each docker service has a feature flag (`<name>_enabled` in `stacks/group_vars/all/stacks.yml`). Backups, in daily order: PostgreSQL dumps and the Garage bucket mirror (02:30) → Proxmox `vzdump` of both VMs (03:00, keeps 3 daily) → Duplicati job to Google Drive (04:00, created in the UI).
+Each docker service has a feature flag (`<name>_enabled` in `stacks/group_vars/all/stacks.yml`). Backups, in daily order: PostgreSQL dumps and the Garage bucket mirror (02:30) → Proxmox `vzdump` of both VMs (03:00, keeps 3 daily) → Duplicati job to Google Drive (04:00, created in the UI) → restic to Google Cloud Storage (04:45, `backup_enabled`). Retention of the bucket: `just backup-prune` (`--dry-run` to preview).
 
 The **user-apps phase has started early** with CALM; more user apps will follow on the cluster, as Helm charts kept in this repo. The **Kubernetes phase** is under way (cluster VMs, K3s, Argo CD and networking in `k8s/`, central PostgreSQL and Garage on `netuno`). The remaining phases (media/cloud, monitoring) are **roadmap only**: they come back to the code one phase at a time.
 
@@ -98,7 +98,7 @@ just deploy            # infra → stacks
 | `just k8s-homepage` | Render and seal the secrets of the Homepage running on the cluster. |
 | `just k8s-wikijs` | Seal the database connection and the first admin account of Wiki.js. |
 | `just k8s-calm` | Seal the database, object storage and integration secrets of the CALM running on the cluster. |
-| `just deploy-stacks [adguard\|tailscale\|duplicati\|glances\|postgres\|garage\|calm\|caddy]` | Stacks layer only (or a single stack). |
+| `just deploy-stacks [adguard\|tailscale\|duplicati\|glances\|postgres\|garage\|calm\|caddy\|backup]` | Stacks layer only (or a single stack). |
 | `just update` / `update-guests` / `update-proxmox` | OS updates. |
 | `just cloud-login` / `cloud-init` / `cloud-plan` / `cloud-apply` / `cloud-fmt` | GCP resources with Terraform: authenticate, initialize, preview, apply the saved plan, format (checked by CI) (see `cloud/CLAUDE.md`). |
 | `just start` / `just stop` | Power the VMs on / off. |

@@ -1,0 +1,43 @@
+#!/usr/bin/env bash
+# {{ ansible_managed }}
+# Daily offsite backup. `homelab-backup --test-alert` only sends a failure ping.
+set -uo pipefail
+. /etc/homelab-backup/env
+
+ping_check() { curl -fsS -m 10 --retry 5 -o /dev/null "$HEALTHCHECK_URL$1" || echo "healthcheck ping failed"; }
+
+if [[ "${1:-}" == "--test-alert" ]]; then
+  ping_check /fail
+  exit 0
+fi
+
+ping_check /start
+status=0
+
+restic-homelab unlock
+restic-homelab backup --retry-lock 10m --tag netuno --exclude-file /etc/homelab-backup/excludes {{ docker_stacks_dir }} || status=1
+
+# Weekly integrity check of the repository structure
+if [[ $(date +%u) == 7 ]]; then
+  restic-homelab check --retry-lock 10m || status=1
+fi
+
+# The backup is only as fresh as the dumps and the mirror it copies (both run at 02:30)
+fresh() { [[ -n $(find "$1" -maxdepth 1 -name "$2" -mmin -1560 2>/dev/null) ]] || { echo "stale or missing: $1/$2"; status=1; }; }
+{% if postgres_enabled | bool %}
+{% for database in postgres_app_databases + ['globals'] %}
+fresh {{ docker_stacks_dir }}/postgres/backup '{{ database }}-*'
+{% endfor %}
+{% endif %}
+{% if garage_enabled | bool %}
+fresh {{ docker_stacks_dir }}/garage/backup last-success
+{% endif %}
+
+if (( status == 0 )); then
+  mkdir -p /var/lib/homelab-backup
+  touch /var/lib/homelab-backup/last-success
+  ping_check ""
+else
+  ping_check /fail
+fi
+exit "$status"

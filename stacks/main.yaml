@@ -57,3 +57,8 @@
       vars:
         stack_name: caddy
       tags: [docker-stacks, caddy]
+
+    # Last: it copies what the stacks above write
+    - role: restic-backup
+      tags: [docker-stacks, backup]
+      when: backup_enabled | bool

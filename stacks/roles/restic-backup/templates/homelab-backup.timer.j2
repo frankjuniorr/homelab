@@ -1,0 +1,11 @@
+# {{ ansible_managed }}
+[Unit]
+Description=Daily offsite backup of the homelab stacks
+
+[Timer]
+# After the dumps and the mirror (02:30), vzdump (03:00) and Duplicati (04:00)
+OnCalendar=*-*-* 04:45:00
+Persistent=true
+
+[Install]
+WantedBy=timers.target

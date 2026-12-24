@@ -1,0 +1,66 @@
+---
+# Offsite backup of /opt/stacks to Google Cloud Storage with restic (systemd timer).
+# The key on this host can create and read, never delete: retention runs elsewhere (`just backup-prune`).
+- name: "Install restic"
+  ansible.builtin.apt:
+    name: restic
+    state: present
+    update_cache: true
+    cache_valid_time: 3600
+
+- name: "Create the backup configuration directory"
+  ansible.builtin.file:
+    path: /etc/homelab-backup
+    state: directory
+    owner: root
+    group: root
+    mode: "0700"
+
+- name: "Write the backup credentials"
+  ansible.builtin.copy:
+    dest: "/etc/homelab-backup/{{ item.name }}"
+    content: "{{ item.content }}"
+    owner: root
+    group: root
+    mode: "0600"
+  loop:
+    - { name: gcs-key.json, content: "{{ vault_gcs_key_homelab }}" }
+    - { name: password, content: "{{ vault_restic_password_homelab }}" }
+  loop_control:
+    label: "{{ item.name }}"
+  no_log: true
+
+- name: "Write the backup environment"
+  ansible.builtin.template:
+    src: env.j2
+    dest: /etc/homelab-backup/env
+    owner: root
+    group: root
+    mode: "0600"
+  no_log: true
+
+- name: "Write the exclude list and the scripts"
+  ansible.builtin.template:
+    src: "{{ item.src }}"
+    dest: "{{ item.dest }}"
+    owner: root
+    group: root
+    mode: "{{ item.mode }}"
+  loop:
+    - { src: excludes.j2, dest: /etc/homelab-backup/excludes, mode: "0644" }
+    - { src: restic-homelab.sh.j2, dest: /usr/local/sbin/restic-homelab, mode: "0755" }
+    - { src: homelab-backup.sh.j2, dest: /usr/local/sbin/homelab-backup, mode: "0755" }
+    - { src: homelab-backup.service.j2, dest: /etc/systemd/system/homelab-backup.service, mode: "0644" }
+    - { src: homelab-backup.timer.j2, dest: /etc/systemd/system/homelab-backup.timer, mode: "0644" }
+
+- name: "Check that the repository is reachable"
+  ansible.builtin.command: /usr/local/sbin/restic-homelab cat config
+  changed_when: false
+  no_log: true
+
+- name: "Enable the daily backup timer"
+  ansible.builtin.systemd_service:
+    name: homelab-backup.timer
+    enabled: true
+    state: started
+    daemon_reload: true

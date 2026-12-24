@@ -1,0 +1,8 @@
+#!/usr/bin/env bash
+# {{ ansible_managed }}
+# restic with this host's repository and credentials: `sudo restic-homelab snapshots`
+set -euo pipefail
+set -a
+. /etc/homelab-backup/env
+set +a
+exec restic "$@"

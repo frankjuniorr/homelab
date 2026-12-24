@@ -286,3 +286,10 @@ cloud-fmt:
 # Cria as chaves das service accounts e as senhas do restic (1Password e Ansible Vault); não entram no state
 cloud-keys:
     ./scripts/cloud-backup-keys.py
+
+############################################################################
+# BACKUP
+############################################################################
+# Aplica a retenção no bucket (7 diários, 4 semanais, 6 mensais) com a chave de prune do 1Password
+backup-prune origin="homelab" *args:
+    ./scripts/backup-prune.py {{origin}} {{args}}

@@ -85,6 +85,10 @@
         href: https://healthchecks.io/
         description: Backup monitoring (dead man's switch)
         icon: healthchecks
+    - Cloud Storage:
+        href: https://console.cloud.google.com/storage/browser?project={{ vault_gcp_project_id }}
+        description: Offsite backup buckets (GCS)
+        icon: google-cloud-platform
 
 # What runs on the cluster: `namespace` + `app` (required, or Homepage draws nothing) + `podSelector` show pod status and
 # CPU/memory, read with the pod's ServiceAccount.
