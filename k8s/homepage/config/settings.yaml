@@ -27,10 +27,6 @@ layout:
     icon: mdi-lan
     style: row
     columns: 4
-  Homelab localhost - omarchy:
-    icon: mdi-laptop
-    style: row
-    columns: 4
   Hostinger VPS:
     icon: mdi-cloud
     style: row

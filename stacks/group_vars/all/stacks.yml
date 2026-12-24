@@ -11,7 +11,7 @@
 # After flipping a flag, re-run `just deploy-stacks` (Caddy needs it to re-render its routes).
 adguard_enabled: true
 tailscale_enabled: true
-duplicati_enabled: true
+duplicati_enabled: false  # paused while restic covers /opt/stacks off-site; job and config stay in /opt/stacks/duplicati
 glances_enabled: true
 postgres_enabled: true
 garage_enabled: true
@@ -93,7 +93,6 @@ calm_dump_keep: 7        # number of daily dumps kept in /opt/stacks/calm/backup
 
 # Homepage (runs on the cluster, k8s/homepage) — values used by `just k8s-homepage`
 router_ip: "192.168.1.1"   # LAN router, shortcut only
-homepage_localhost_name: omarchy   # hostname of the control machine (Homepage section "Homelab localhost - <name>")
 
 # Caddy (reverse proxy + TLS) — upstream ports are the *_ui_port vars above; Proxmox :8006 is fixed in the Caddyfile
 # HA 2026.11+ serves the UI on :80; :8123 only 307-redirects to http://<host>/ (proxying it makes a redirect loop)

@@ -27,7 +27,7 @@ Always work from the repo root with `just`; each layer's playbooks live in its o
 
 ## Ignored Directories
 
-`backup-no-git/` and `homelab-local-no-git/` are intentionally excluded from Git and from Claude's context. Do not read or modify them.
+`backup-no-git/` is intentionally excluded from Git and from Claude's context. Do not read or modify it.
 
 ## Common Commands
 
