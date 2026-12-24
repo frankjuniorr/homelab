@@ -28,7 +28,7 @@ postgres_image_version: "18.7"   # major upgrades need a dump/restore (Renovate 
 caddy_image_version: "2.11.9"
 garage_image_version: "v2.6.0"       # dxflrs/garage (majors are disabled in Renovate)
 garage_rclone_image_version: "1.76.1" # rclone/rclone — daily mirror of the Garage bucket
-calm_image_version: "0.5.0"          # shared by ghcr.io/frankjuniorr/calm-api and calm-web
+calm_image_version: "0.6.0"          # shared by ghcr.io/frankjuniorr/calm-api and calm-web
 calm_sqlite_image_version: "3.55.0"  # keinos/sqlite3 — daily consistent dump sidecar
 
 docker_timezone: "America/Recife"
