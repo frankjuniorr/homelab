@@ -32,9 +32,9 @@ This monorepo replaces the former `homelab-iac` and `homelab-deploys` repositori
 | **Duplicati** | Encrypted, versioned off-site backup of the stack data (Google Drive) |
 | **PostgreSQL** | Central database server for the apps on the Kubernetes cluster (only the nodes may connect; daily dumps) |
 | **Garage** | S3 object storage for the apps on the Kubernetes cluster (only the nodes may connect; daily bucket mirror) |
-| **CALM** | Collections catalog — first user app. On `netuno` (api + web + daily consistent SQLite dump, holds the data) and on the Kubernetes cluster (Helm chart in `k8s/calm`, PostgreSQL + Garage, starts empty until the data is migrated) |
+| **CALM** | Collections catalog — first user app. On the Kubernetes cluster (Helm chart in `k8s/calm`, data in PostgreSQL and Garage). The former compose stack on `netuno` is disabled; its data is kept there |
 
-Each docker service has a feature flag (`<name>_enabled` in `stacks/group_vars/all/stacks.yml`). Backups, in daily order: CALM SQLite and PostgreSQL dumps and the Garage bucket mirror (02:30) → Proxmox `vzdump` of both VMs (03:00, keeps 3 daily) → Duplicati job to Google Drive (04:00, created in the UI).
+Each docker service has a feature flag (`<name>_enabled` in `stacks/group_vars/all/stacks.yml`). Backups, in daily order: PostgreSQL dumps and the Garage bucket mirror (02:30) → Proxmox `vzdump` of both VMs (03:00, keeps 3 daily) → Duplicati job to Google Drive (04:00, created in the UI).
 
 The **user-apps phase has started early** with CALM; more user apps will follow on the cluster, as Helm charts kept in this repo. The **Kubernetes phase** is under way (cluster VMs, K3s, Argo CD and networking in `k8s/`, central PostgreSQL and Garage on `netuno`). The remaining phases (media/cloud, monitoring) are **roadmap only**: they come back to the code one phase at a time.
 
@@ -100,7 +100,7 @@ just deploy            # infra → stacks
 | `just destroy` / `just destroy-infra` | Tear everything down / only the VMs. |
 | `just secrets-edit\|view\|encrypt\|decrypt [hosts\|stacks]` | Manage the encrypted files. |
 | `just trust-ca` | Trust Caddy's root CA on this machine (system + browsers); also runs in `just init` / `just deploy`. |
-| `just urls` | Print the HTTPS URLs of the **enabled** services (Proxmox, AdGuard, Duplicati, Glances, Homepage, Atuin, CALM on netuno and on the cluster, Home Assistant). |
+| `just urls` | Print the HTTPS URLs of the **enabled** services (Proxmox, AdGuard, Duplicati, Glances, Homepage, Atuin, CALM, Home Assistant). |
 | `just doctor` | Health check, incl. a Services Deep Dive (flag vs. actual state per docker service, VM/host services). |
 | `just plugin on\|off` | Toggle the aesthetic output plugin (off for debugging). |
 

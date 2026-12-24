@@ -6,7 +6,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 `homelab` is a **monorepo** (public on GitHub) that provisions and runs a personal homelab on **Proxmox**: Ansible creates the VMs, docker-compose stacks run the services. It replaces the former `homelab-iac` and `homelab-deploys` repos (archived).
 
-**Current scope = Phase 1 (Foundation) + the early start of the user-apps phase + the start of the Kubernetes phase + Garage object storage** (cluster VMs, K3s, Argo CD, Sealed Secrets, MetalLB, Envoy Gateway and cert-manager; apps on it: Homepage, Atuin and CALM) (first user app: CALM, on the cluster next to the netuno stack until its data is migrated; more user apps will come soon, on the cluster, always as Helm charts kept in this repo). The other later phases (media/cloud, Kubernetes + GitOps, monitoring) are re-introduced gradually, **one phase at a time**. Do not add code for phases that are not being implemented.
+**Current scope = Phase 1 (Foundation) + the early start of the user-apps phase + the start of the Kubernetes phase + Garage object storage** (cluster VMs, K3s, Argo CD, Sealed Secrets, MetalLB, Envoy Gateway and cert-manager; apps on it: Homepage, Atuin and CALM) (first user app: CALM, on the cluster; its former netuno stack is disabled; more user apps will come soon, on the cluster, always as Helm charts kept in this repo). The other later phases (media/cloud, Kubernetes + GitOps, monitoring) are re-introduced gradually, **one phase at a time**. Do not add code for phases that are not being implemented.
 
 ```
 infra/    →  stacks/    →  k8s/ (Argo CD, from main)
@@ -16,7 +16,7 @@ Proxmox VMs   docker-compose on netuno
 | Directory | Role | Details |
 |---|---|---|
 | `infra/` | Proxmox layer: cloud-init template, VMs `netuno` (Docker host) and `terra` (Home Assistant OS, incl. its apps), daily `vzdump`, Docker install, local SSH/`/etc/hosts`, local Samba mount of HA | `infra/CLAUDE.md` |
-| `stacks/` | Workload layer: compose stacks on `netuno` — AdGuard, Tailscale, Duplicati, Glances (monitor), PostgreSQL (central database for the cluster apps), Garage (S3 object storage for the cluster apps), CALM (user app: collections catalog), Caddy (TLS reverse proxy) | `stacks/CLAUDE.md` |
+| `stacks/` | Workload layer: compose stacks on `netuno` — AdGuard, Tailscale, Duplicati, Glances (monitor), PostgreSQL (central database for the cluster apps), Garage (S3 object storage for the cluster apps), CALM (disabled, moved to the cluster), Caddy (TLS reverse proxy) | `stacks/CLAUDE.md` |
 | `k8s/` | GitOps: `bootstrap/root.yaml` (app of apps), `apps/` (one Argo CD Application per component), `argocd/` (Argo CD itself). Argo CD reads `main` from GitHub. Secrets only as SealedSecret — plain `Secret` manifests are blocked by the guard. | |
 | `shared/` | Single inventory `hosts.yaml` (Ansible-Vault encrypted) + `hosts.sample.yaml` + the `beautiful_output` callback plugin | below |
 | `scripts/` | `check_dependencies.sh`, `doctor.sh`, `pre-commit.sh`, `pr-review.sh`, icon tools | |
@@ -98,7 +98,7 @@ VM inventory keys (and SSH aliases) are their planet names (`netuno`, `terra`), 
 
 ## Renovate
 
-`renovate.json` tracks the image versions in `stacks/group_vars/all/stacks.yml`. When a stack/image is added, add its `customManagers` entry. When the session context contains `RENOVATE_PRS_PENDING`, triage PRs: `just pr-list`, approve routine bumps (docker tags, actions, patch/minor) with `gh pr review <n> --approve --repo frankjuniorr/homelab`, skip anything with breaking changes, `git pull`, report. Use `git-specialist` for `gh` work.
+`renovate.json` tracks the image versions in `stacks/group_vars/all/stacks.yml`. When a stack/image is added, add its `customManagers` entry. A local SessionStart hook (`.claude/hooks/session-start.sh`, wired in the git-ignored `.claude/settings.local.json`; it runs `renovate-prs.sh` and `plane-tasks.sh` and shows one combined summary line per script; the Plane one lists open cards In Progress → Todo → Backlog and reads credentials from the git-ignored `.env`) triages open Renovate PRs on every new session: it approves and squash-merges small, conflict-free, non-major bumps (sensitive components such as k3s, argo-cd, cert-manager, postgres, garage only on patch bumps) and leaves the rest open. When the session context contains `RENOVATE_PRS_TRIAGED`, just report its result briefly (suggest `git pull` if something was merged) and do not redo the triage; review the "Left open" PRs by hand if the user asks (`just pr-list`). Use `git-specialist` for `gh` work.
 
 ## Agent & Skill Usage
 
@@ -125,7 +125,7 @@ The project's reference documentation lives in the Brain vault: `obsidian://open
 
 ## Gotchas
 
-- User apps run on the cluster **as Helm charts, and every chart lives in this repo**; app repos only publish images and bump the tag in the chart values here. CALM runs both on the cluster (`k8s/calm`, `https://calm-k8s.<domain>`, starts empty) and as the netuno compose stack (`https://calm.<domain>`, still the one with the data) until the data is migrated.
+- User apps run on the cluster **as Helm charts, and every chart lives in this repo**; app repos only publish images and bump the tag in the chart values here. CALM runs on the cluster (`k8s/calm`, `https://calm.<domain>`). The netuno compose stack is disabled (`calm_enabled: false`): `/opt/stacks/calm` keeps the data as of the migration, which gets no later changes — do not re-enable it or delete it without asking.
 - DNS names served by the cluster are listed in `cluster_dns_names` (stacks.yml; AdGuard rewrites them to the gateway, added by the `adguard` tag; removing a stale rewrite is manual). Pods resolve the internal domain through AdGuard (CoreDNS override written by the k3s role).
 - Argo CD UI: `https://argocd.<domain>`. Its read-only `homepage` account (API token in `vault_homepage_argocd_token`) feeds the Homepage widget; after rebuilding Argo CD generate a new token (`argocd account generate-token --account homepage`), save it in the vault and run `just k8s-homepage`.
 - Homepage lives in `k8s/homepage/` (`config/` in plain text; `services.yaml.j2` is sealed by `just k8s-homepage`, run it after editing it or `vault_homepage_vps_links`).

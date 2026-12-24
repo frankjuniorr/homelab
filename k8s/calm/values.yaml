@@ -9,9 +9,9 @@ image:
   tag: "0.5.0"   # both images; bumped by the CALM release workflow
   pullPolicy: IfNotPresent
 
-# Temporary name while CALM on netuno keeps answering `calm.<domain>`. Changing it also means updating
-# `cluster_dns_names` (stacks.yml) and the Homepage card (k8s/homepage/services.yaml.j2).
-hostname: calm-k8s.frank.lab.io
+# Changing it also means updating `cluster_dns_names` (stacks.yml) and the Homepage card
+# (k8s/homepage/services.yaml.j2).
+hostname: calm.frank.lab.io
 
 gateway:
   name: homelab
