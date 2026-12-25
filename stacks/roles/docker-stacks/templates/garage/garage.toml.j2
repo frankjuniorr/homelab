@@ -16,3 +16,9 @@ rpc_public_addr = "127.0.0.1:3901"
 [s3_api]
 s3_region = "{{ garage_region }}"
 api_bind_addr = "0.0.0.0:3900"
+
+# Anonymous, read-only. Only buckets with `website --allow` are served: <bucket>.<domain> → bucket.
+[s3_web]
+bind_addr = "0.0.0.0:3902"
+root_domain = ".{{ homelab_domain }}"
+index = "index.html"

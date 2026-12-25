@@ -1,13 +1,15 @@
 #!/bin/sh
 # Managed by Ansible (homelab/stacks, role docker-stacks) — do not edit by hand.
-# Only the addresses below reach {{ netuno_ip }}:{{ stack.firewall.port }} ({{ stack.name }}).
+{% set ports = stack.firewall.ports | default([stack.firewall.port]) %}
+# Only the addresses below reach {{ netuno_ip }}, port(s) {{ ports | join(', ') }} ({{ stack.name }}).
 # Rules live in the `raw` table: it is evaluated before Docker's DNAT and before the chains that Docker and
 # Tailscale manage, so neither can bypass them. OUTPUT covers connections made from this host itself,
 # which includes tailnet clients (the userspace subnet router proxies them from here).
 set -eu
 chain={{ stack.name | upper }}-PORT
 ipt="iptables -w -t raw"
-match="-p tcp -d {{ netuno_ip }} --dport {{ stack.firewall.port }} -j $chain"
+ports="{{ ports | join(' ') }}"
+match() { echo "-p tcp -d {{ netuno_ip }} --dport $1 -j $chain"; }
 
 case "${1:-start}" in
   start)
@@ -17,13 +19,17 @@ case "${1:-start}" in
     $ipt -A "$chain" -s {{ source }}/32 -j RETURN
 {% endfor %}
     $ipt -A "$chain" -j DROP
-    for hook in PREROUTING OUTPUT; do
-      $ipt -C "$hook" $match 2>/dev/null || $ipt -A "$hook" $match
+    for port in $ports; do
+      for hook in PREROUTING OUTPUT; do
+        $ipt -C "$hook" $(match "$port") 2>/dev/null || $ipt -A "$hook" $(match "$port")
+      done
     done
     ;;
   stop)
-    for hook in PREROUTING OUTPUT; do
-      $ipt -D "$hook" $match 2>/dev/null || true
+    for port in $ports; do
+      for hook in PREROUTING OUTPUT; do
+        $ipt -D "$hook" $(match "$port") 2>/dev/null || true
+      done
     done
     $ipt -F "$chain" 2>/dev/null || true
     $ipt -X "$chain" 2>/dev/null || true

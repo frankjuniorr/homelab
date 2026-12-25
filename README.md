@@ -98,6 +98,7 @@ just deploy            # infra → stacks
 | `just k8s-homepage` | Render and seal the secrets of the Homepage running on the cluster. |
 | `just k8s-wikijs` | Seal the database connection and the first admin account of Wiki.js. |
 | `just k8s-calm` | Seal the database, object storage and integration secrets of the CALM running on the cluster. |
+| `just upload-asset <file> [name]` | Upload or replace a public image: `https://assets.<domain>/<name>` (Garage). |
 | `just deploy-stacks [adguard\|tailscale\|duplicati\|glances\|postgres\|garage\|calm\|caddy\|backup]` | Stacks layer only (or a single stack). |
 | `just update` / `update-guests` / `update-proxmox` | OS updates. |
 | `just cloud-login` / `cloud-init` / `cloud-plan` / `cloud-apply` / `cloud-fmt` | GCP resources with Terraform: authenticate, initialize, preview, apply the saved plan, format (checked by CI) (see `cloud/CLAUDE.md`). |

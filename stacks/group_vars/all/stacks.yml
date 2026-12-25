@@ -51,7 +51,7 @@ kubeseal_image: docker.io/bitnami/sealed-secrets-kubeseal:0.41.2   # seals clust
 
 # Names already served by the Kubernetes cluster: AdGuard rewrites them to the gateway instead of netuno
 cluster_gateway_ip: 192.168.1.240
-cluster_dns_names: [homepage, atuin, argocd, calm, wiki, glances, duplicati, adguard, proxmox, ha]
+cluster_dns_names: [homepage, atuin, argocd, calm, wiki, glances, duplicati, adguard, proxmox, ha, assets]
 
 # LAN hosts behind the cluster gateway (k8s/external): AdGuard rewrites these names to them, so the
 # manifests in the public repo carry no address from the inventory.
@@ -82,6 +82,8 @@ postgres_dump_keep: 7        # number of daily dumps kept in /opt/stacks/postgre
 garage_port: 3900
 garage_region: garage
 garage_bucket: calm
+garage_web_port: 3902           # anonymous read-only web endpoint, https://assets.<domain> (k8s/external/assets.yaml)
+garage_assets_bucket: assets    # public bucket (logos and other images used by the apps): never put anything private in it
 garage_uid: "10002"             # server and backup sidecar
 garage_backup_time: "0230"      # HHMM local time of the daily bucket mirror (vzdump 03:00, Duplicati 04:00)
 garage_backup_keep_days: 30     # days that deleted/overwritten objects are kept in /opt/stacks/garage/backup/deleted
@@ -151,7 +153,7 @@ docker_stacks:
     managed_templates:
       - { src: garage.toml.j2, dest: conf/garage.toml }
     firewall:   # published port reachable only from these addresses (role docker-stacks)
-      port: "{{ garage_port }}"
+      ports: ["{{ garage_port }}", "{{ garage_web_port }}"]
       sources: "{{ groups['k8s_hosts'] | map('extract', hostvars, 'ansible_host') | list }}"
   - name: calm
     enabled: "{{ calm_enabled }}"

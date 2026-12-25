@@ -108,3 +108,7 @@
     project_src: "{{ docker_stacks_root }}/{{ stack.name }}"
     state: restarted
   when: stack_enabled and (managed_configs.changed | default(false))
+
+- name: "Set up the public assets bucket of Garage"
+  ansible.builtin.include_tasks: garage-assets.yml
+  when: stack.name == 'garage' and stack_enabled
