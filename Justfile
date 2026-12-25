@@ -114,7 +114,8 @@ deploy-stacks tag="docker-stacks":
     cd stacks && {{ansible_cmd}} main.yaml --tags "{{tag}}"
 
 # Envia (ou substitui) um arquivo no bucket público do Garage: https://assets.<domain>/<nome>
-# Exemplo: just upload-asset ~/Downloads/homelab-logo.png
+# Exemplo: just upload-asset ~/Downloads/homelab-logo.png homelab-branding/homelab-logo.png
+#          just upload-asset ~/Pictures/wallpapers homelab-branding/wallpapers
 upload-asset file name="":
     ./scripts/upload-asset.sh "{{file}}" "{{name}}"
 
