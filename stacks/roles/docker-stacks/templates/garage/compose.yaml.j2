@@ -22,6 +22,7 @@ services:
       GARAGE_DEFAULT_BUCKET: {{ garage_bucket }}
     ports:
       - "{{ netuno_ip }}:{{ garage_port }}:3900"
+      - "{{ netuno_ip }}:{{ garage_web_port }}:3902"
     volumes:
       - ./conf:/etc/garage:ro
       - ./meta:/var/lib/garage/meta
@@ -71,6 +72,11 @@ services:
           for dir in /backup/deleted/*; do
             if [ -d "$$dir" ] && [ "$${dir##*/}" -lt "$$cutoff" ]; then rm -rf "$$dir"; fi
           done
+          # The public bucket too; an empty one is left alone, same reason as above.
+          assets=$$(rclone lsf -R --files-only garage:{{ garage_assets_bucket }}) || return 1
+          if [ -n "$$assets" ]; then
+            rclone sync garage:{{ garage_assets_bucket }} /backup/{{ garage_assets_bucket }} --backup-dir "/backup/deleted/$$today/_{{ garage_assets_bucket }}" || return 1
+          fi
           date -Iseconds > "$$stamp"
           echo "$$(date -Iseconds) mirror ok: $$(find "$$mirror" -type f | wc -l) objects"
         }

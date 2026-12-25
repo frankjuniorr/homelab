@@ -1,0 +1,45 @@
+---
+# Public bucket for images the apps load by URL (logos). Anonymous read through the web endpoint; writes only
+# with the `assets` key, which lives in Garage itself (scripts/upload-asset.sh reads it at upload time).
+
+- name: "Look up the public assets bucket"
+  ansible.builtin.command: "docker exec garage /garage bucket info {{ garage_assets_bucket }}"
+  register: assets_bucket
+  changed_when: false
+  failed_when: false
+
+- name: "Create the public assets bucket"
+  ansible.builtin.command: "docker exec garage /garage bucket create {{ garage_assets_bucket }}"
+  when: assets_bucket.rc != 0
+  register: assets_create
+  changed_when: true
+  retries: 10   # Garage may still be starting
+  delay: 3
+  until: assets_create.rc == 0
+
+- name: "Allow anonymous web reads on the assets bucket"
+  ansible.builtin.command: "docker exec garage /garage bucket website --allow {{ garage_assets_bucket }}"
+  when: assets_bucket.rc != 0 or assets_bucket.stdout is search('Website access:\s+false')
+  changed_when: true
+
+- name: "Look up the upload key of the assets bucket"
+  ansible.builtin.command: "docker exec garage /garage key info {{ garage_assets_bucket }}"
+  register: assets_key
+  changed_when: false
+  failed_when: false
+  no_log: true
+
+- name: "Create the upload key of the assets bucket"
+  ansible.builtin.command: "docker exec garage /garage key create {{ garage_assets_bucket }}"
+  when: assets_key.rc != 0
+  changed_when: true
+  no_log: true
+
+- name: "Grant the upload key read/write on the assets bucket"
+  ansible.builtin.command: "docker exec garage /garage bucket allow --read --write {{ garage_assets_bucket }} --key {{ garage_assets_bucket }}"
+  changed_when: false
+
+- name: "Let the mirror sidecar read the assets bucket"
+  ansible.builtin.command: "docker exec garage /garage bucket allow --read {{ garage_assets_bucket }} --key {{ vault_garage_calm_access_key }}"
+  changed_when: false
+  no_log: true
