@@ -54,6 +54,7 @@ just deploy-ha-config   # push the managed Home Assistant configuration.yaml (va
 just deploy-ha-addons # install/configure/start the HA apps in `haos_addons` (File editor, Samba, Terminal & SSH); also in deploy-infra
 just mount-ha          # mount the HA Samba share `config` at ~/mnt/haos (CIFS + fstab automount, needs sudo)
 just deploy-stacks     # AdGuard → Tailscale → Duplicati → Glances → PostgreSQL → Garage → CALM → Caddy   (just deploy-stacks adguard | tailscale | duplicati | glances | postgres | garage | calm | caddy | backup)
+just upload-asset <file|directory> [name] # send/replace files in the public assets bucket, https://assets.<domain>/<name> (never anything private)
 
 # Operate
 just update | update-guests | update-proxmox

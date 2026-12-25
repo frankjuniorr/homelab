@@ -1,15 +1,28 @@
 #!/usr/bin/env bash
 # Upload (or replace) a file in the public Garage bucket on netuno → https://assets.<domain>/<name>
-# Usage: just upload-asset <file> [name]. The bucket is public: never send anything private.
+# Usage: just upload-asset <file> [name]      (name may include folders: homelab-branding/logo-dark.png)
+#        just upload-asset <directory> [prefix] (sends every file in it, keeping subfolders)
+# The bucket is public: never send anything private.
 set -euo pipefail
 
-file=${1:?usage: upload-asset.sh <file> [name]}
+file=${1:?usage: upload-asset.sh <file|directory> [name]}
 file=${file/#\~/$HOME}
 name=${2:-$(basename "$file")}
 root=$(cd "$(dirname "$0")/.." && pwd)
 
+if [[ -d $file ]]; then
+  dir=${file%/}
+  prefix=${2:-$(basename "$dir")}
+  # One call per file; fd 3 keeps the list away from the ssh of each call. Hidden files are skipped.
+  while IFS= read -r -d '' -u 3 f; do
+    "$0" "$f" "$prefix/${f#"$dir"/}"
+  done 3< <(find "$dir" -type f ! -path '*/.*' -print0)
+  exit
+fi
+
 [[ -f $file ]] || { echo "file not found: $file" >&2; exit 1; }
-[[ $name =~ ^[A-Za-z0-9][A-Za-z0-9._-]*$ ]] || { echo "invalid name: $name" >&2; exit 1; }
+segment='[A-Za-z0-9][A-Za-z0-9._-]*'
+[[ $name =~ ^$segment(/$segment)*$ ]] || { echo "invalid name: $name" >&2; exit 1; }
 
 image=rclone/rclone:$(sed -n 's/^garage_rclone_image_version: *"\([^"]*\)".*/\1/p' "$root/stacks/group_vars/all/stacks.yml")
 domain=$(sed -n 's/^homelab_domain: *"\{0,1\}\([^" #]*\).*/\1/p' "$root/stacks/group_vars/all/vars.yml")
