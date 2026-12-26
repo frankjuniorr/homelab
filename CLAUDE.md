@@ -131,7 +131,7 @@ The project's reference documentation is the Wiki.js running on the cluster: `ht
 
 ## Gotchas
 
-- User apps run on the cluster **as Helm charts, and every chart lives in this repo**; app repos only publish images and bump the tag in the chart values here. CALM runs on the cluster (`k8s/calm`, `https://calm.<domain>`). The netuno compose stack is disabled (`calm_enabled: false`): `/opt/stacks/calm` keeps the data as of the migration, which gets no later changes — do not re-enable it or delete it without asking.
+- User apps run on the cluster **as Helm charts, and every chart lives in this repo**; app repos only publish images and bump the tag in the chart values here. New single-container apps use the library chart `k8s/charts/app` (see its README), which requires CPU and memory requests and limits. CALM runs on the cluster (`k8s/calm`, `https://calm.<domain>`). The netuno compose stack is disabled (`calm_enabled: false`): `/opt/stacks/calm` keeps the data as of the migration, which gets no later changes — do not re-enable it or delete it without asking.
 - LAN services behind the cluster gateway (Proxmox, AdGuard, Duplicati, Glances, Home Assistant) are declared in `k8s/external/` (see `stacks/CLAUDE.md`).
 - DNS names served by the cluster are listed in `cluster_dns_names` (stacks.yml; AdGuard rewrites them to the gateway, added by the `adguard` tag; removing a stale rewrite is manual). Pods resolve the internal domain through AdGuard (CoreDNS override written by the k3s role).
 - Wiki.js (`k8s/wikijs`, `https://wiki.<domain>`) is the official documentation: theme, menus and settings live in its database; pages and assets are also synced both ways with the private `homelab-wiki` repo (Git storage), none of it in this repo.
