@@ -1,17 +1,2 @@
 # Apps created from the new-app model. Source of truth of `just app-new | app-disable | app-purge`.
-apps:
-  deploy-test:
-    title: Deploy Test
-    description: App de teste do deploy automático.
-    image: ghcr.io/frankjuniorr/deploy-test
-    version: 0.1.0
-    database: true
-    bucket: true
-    resources:
-      requests:
-        cpu: 20m
-        memory: 64Mi
-      limits:
-        cpu: 500m
-        memory: 256Mi
-    disabled: true
+apps: {}
