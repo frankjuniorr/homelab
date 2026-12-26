@@ -13,6 +13,21 @@ spec:
       valuesObject:
         crds:
           enabled: true
+        resources:
+          requests: {cpu: 10m, memory: 64Mi}
+          limits: {cpu: "500m", memory: 256Mi}
+        webhook:
+          resources:
+            requests: {cpu: 10m, memory: 32Mi}
+            limits: {cpu: "500m", memory: 128Mi}
+        cainjector:
+          resources:
+            requests: {cpu: 10m, memory: 64Mi}
+            limits: {cpu: "500m", memory: 256Mi}
+        startupapicheck:
+          resources:
+            requests: {cpu: 10m, memory: 32Mi}
+            limits: {cpu: "500m", memory: 128Mi}
   destination:
     server: https://kubernetes.default.svc
     namespace: cert-manager

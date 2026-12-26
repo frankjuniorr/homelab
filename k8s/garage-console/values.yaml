@@ -36,6 +36,7 @@ api:
       cpu: 10m
       memory: 32Mi
     limits:
+      cpu: 500m
       memory: 256Mi   # uploads of unknown size are buffered in 16 MB parts
 
 web:
@@ -47,5 +48,6 @@ web:
       cpu: 10m
       memory: 16Mi
     limits:
+      cpu: 500m
       memory: 128Mi
   tmpSizeLimit: 64Mi   # uploads are streamed, not buffered

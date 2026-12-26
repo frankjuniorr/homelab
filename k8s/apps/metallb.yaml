@@ -11,6 +11,14 @@ spec:
     targetRevision: 0.16.2
     helm:
       valuesObject:
+        controller:
+          resources:
+            requests: {cpu: 10m, memory: 64Mi}
+            limits: {cpu: "500m", memory: 192Mi}
+        speaker:
+          resources:
+            requests: {cpu: 10m, memory: 64Mi}
+            limits: {cpu: "500m", memory: 192Mi}
         frrk8s:
           enabled: false   # L2 mode only: no BGP on a home network
   destination:

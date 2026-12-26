@@ -7,6 +7,22 @@ spec:
   provider:
     type: Kubernetes
     kubernetes:
+      envoyDeployment:
+        container:
+          resources:
+            requests: {cpu: 100m, memory: 512Mi}
+            limits: {cpu: "1", memory: 1Gi}
+        patch:   # the sidecar has no field of its own
+          type: StrategicMerge
+          value:
+            spec:
+              template:
+                spec:
+                  containers:
+                    - name: shutdown-manager
+                      resources:
+                        requests: {cpu: 10m, memory: 32Mi}
+                        limits: {cpu: 200m, memory: 128Mi}
       envoyService:
         annotations:
           metallb.io/loadBalancerIPs: 192.168.1.240   # *.frank.lab.io will point here at cutover
