@@ -1,4 +1,5 @@
-# Public images (logos) served by the Garage web endpoint on netuno: read-only, anonymous.
+# Static websites served by the Garage web endpoint on netuno: read-only, anonymous. The host name picks the
+# bucket: assets (logos and images) and start (browser start page, published from the garage-console repo).
 # netuno-host is an AdGuard rewrite (stacks/group_vars/all/stacks.yml), so no LAN address lives here.
 apiVersion: gateway.envoyproxy.io/v1alpha1
 kind: Backend
@@ -21,6 +22,7 @@ spec:
       sectionName: https
   hostnames:
     - "assets.frank.lab.io"
+    - "start.frank.lab.io"
   rules:
     - backendRefs:
         - group: gateway.envoyproxy.io

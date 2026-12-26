@@ -15,7 +15,7 @@ s3:
   publicUrl: https://s3.frank.lab.io   # k8s/external/s3.yaml
   region: garage
 # Buckets published as websites that have a route ("bucket=url,…"), shown in the interface.
-sites: assets=https://assets.frank.lab.io
+sites: assets=https://assets.frank.lab.io,start=https://start.frank.lab.io
 replicationFactor: 1
 
 gateway:
