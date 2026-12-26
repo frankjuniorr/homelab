@@ -327,6 +327,10 @@ cloud-keys:
 ############################################################################
 # BACKUP
 ############################################################################
+# Copia do 1Password/Ansible Vault para o cofre do Kestra o que o flow backup-prune precisa
+restic-prune-item: secrets-encrypt
+    python3 scripts/restic-prune-item.py
+
 # Aplica a retenção no bucket (7 diários, 4 semanais, 6 mensais) com a chave de prune do 1Password
 backup-prune origin="homelab" *args:
     ./scripts/backup-prune.py {{origin}} {{args}}
