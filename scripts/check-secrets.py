@@ -175,7 +175,8 @@ def main():
             if re.search(r"""(?m)^\s*(- )?["']?kind["']?\s*:\s*["']?Secret["']?\s*,?\s*$""", blob):
                 problems.append((f, 0, "plain Kubernetes Secret (seal it with kubeseal)", ""))
 
-    secrets = vault_values()
+    # CHECK_SECRETS_NO_VAULT: inside Kestra there is no vault password; the pattern checks still run
+    secrets = [] if os.environ.get("CHECK_SECRETS_NO_VAULT") else vault_values()
     blocklist = load_blocklist()
 
     for path, no, text in added_lines():

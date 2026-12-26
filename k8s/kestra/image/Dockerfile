@@ -3,7 +3,7 @@ FROM kestra/kestra:v2.0.17-slim
 
 USER root
 RUN set -eu \
- && apt-get update && apt-get install -y --no-install-recommends ca-certificates curl unzip \
+ && apt-get update && apt-get install -y --no-install-recommends ca-certificates curl unzip git python3 python3-yaml \
  # the client must not be older than the server (postgres_image_version): pg_dump refuses a newer one
  && install -d /usr/share/postgresql-common/pgdg \
  && curl -fsSLo /usr/share/postgresql-common/pgdg/apt.postgresql.org.asc https://www.postgresql.org/media/keys/ACCC4CF8.asc \
@@ -17,6 +17,9 @@ RUN set -eu \
  && curl -fsSLo kubeseal.tar.gz https://github.com/bitnami-labs/sealed-secrets/releases/download/v0.41.2/kubeseal-0.41.2-linux-amd64.tar.gz \
  && echo "666b5db6788ad1dedb56e2d97064e1cc3779aa77bbd6f4b56b62beeb1941ed79  kubeseal.tar.gz" | sha256sum -c \
  && tar -xzf kubeseal.tar.gz -C /usr/local/bin kubeseal \
+ && curl -fsSLo gh.tar.gz https://github.com/cli/cli/releases/download/v2.108.0/gh_2.108.0_linux_amd64.tar.gz \
+ && echo "09e70fd99387e52be0194131aafbac111d3404970ccc0a936f77654bba5f691e  gh.tar.gz" | sha256sum -c \
+ && tar -xzf gh.tar.gz && install -m 0755 gh_2.108.0_linux_amd64/bin/gh /usr/local/bin/gh \
  && curl -fsSLo op.zip https://cache.agilebits.com/dist/1P/op2/pkg/v2.44.0/op_linux_amd64_v2.44.0.zip \
  && echo "1a4ee124f17d306bb280916be7cb51b0ff897944f776f2110d2d19b05b54824c  op.zip" | sha256sum -c \
  && unzip -q op.zip op -d /usr/local/bin \
