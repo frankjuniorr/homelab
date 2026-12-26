@@ -8,6 +8,14 @@
     update_cache: true
     cache_valid_time: 3600
 
+- name: "Install the SMB client used to fetch the Home Assistant backups"
+  ansible.builtin.apt:
+    name: cifs-utils
+    state: present
+    update_cache: true
+    cache_valid_time: 3600
+  when: backup_haos_enabled | bool
+
 - name: "Create the backup configuration directory"
   ansible.builtin.file:
     path: /etc/homelab-backup
@@ -29,6 +37,18 @@
   loop_control:
     label: "{{ item.name }}"
   no_log: true
+
+- name: "Write the Home Assistant share credentials"
+  ansible.builtin.copy:
+    dest: /etc/homelab-backup/haos-smb
+    content: |
+      username={{ hostvars['terra'].vault_haos_samba_username }}
+      password={{ hostvars['terra'].vault_haos_samba_password }}
+    owner: root
+    group: root
+    mode: "0600"
+  no_log: true
+  when: backup_haos_enabled | bool
 
 - name: "Write the backup environment"
   ansible.builtin.template:

@@ -117,6 +117,8 @@ Helm chart in `k8s/wikijs/` (Argo CD app `k8s/apps/wikijs.yaml`, namespace `wiki
 
 Role `restic-backup` (`just deploy-stacks backup`, flag `backup_enabled`): a systemd timer on netuno (04:45, `homelab-backup.service`) sends `/opt/stacks` to the `restic-homelab` bucket (`cloud/`). Database data dirs, the Garage data/meta, Duplicati and the AdGuard query log are excluded: the dumps and the bucket mirror are what gets copied. The run fails (and pings healthchecks.io `/fail`) when the upload fails or a dump or the mirror is older than 26 h; `restic check` runs on Sundays.
 
+Home Assistant (`backup_haos_enabled`): HA makes its own automatic backup (Settings → System → Backups: daily 02:30, 3 copies, not encrypted — restic encrypts off-site; set in the UI, not managed by Ansible). Before restic, the script mounts the Samba share `backup` of `terra` read-only and mirrors the `.tar` files into `/opt/stacks/homeassistant/backup`. A failed copy, or no `automatic_backup_*` in the last 26 h, fails the run.
+
 - The key on netuno reads and creates, never deletes. Retention (7 daily, 4 weekly, 6 monthly) runs from the control machine: `just backup-prune` (prune key from 1Password; `--dry-run` to preview). It is manual for now.
 - On netuno: `sudo restic-homelab snapshots`, `sudo systemctl start homelab-backup`, `journalctl -u homelab-backup`, `sudo homelab-backup --test-alert`.
 - Restore: `sudo restic-homelab restore latest --target /var/tmp/restore --include /opt/stacks/<dir>`; databases then follow the PostgreSQL restore runbook.

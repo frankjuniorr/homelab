@@ -252,6 +252,21 @@ if flag_enabled backup; then
     fi
   fi
   dump_rows+="offsite (restic),gs bucket,${dump_state//,/;}\n"
+  if flag_enabled backup_haos; then
+    newest=$(ssh -q netuno "sudo -n find /opt/stacks/homeassistant/backup -maxdepth 1 -name 'automatic_backup_*.tar' -printf '%T@\n' 2>/dev/null | sort -n | tail -1")
+    if [[ -z "$newest" ]]; then
+      dump_state="🔴 no automatic backup copied (check: journalctl -u homelab-backup)"
+    else
+      age_h=$(( ($(date +%s) - ${newest%%.*}) / 3600 ))
+      # copied once a day, so a healthy copy can be almost two schedules old
+      if (( age_h <= DUMP_MAX_AGE_HOURS + 3 )); then
+        dump_state="🟢 ${age_h}h ago"
+      else
+        dump_state="🔴 stale: ${age_h}h ago — check the automatic backup in Home Assistant"
+      fi
+    fi
+    dump_rows+="home assistant,/opt/stacks/homeassistant/backup,${dump_state//,/;}\n"
+  fi
 else
   dump_rows+="offsite (restic),gs bucket,⚪ disabled\n"
 fi

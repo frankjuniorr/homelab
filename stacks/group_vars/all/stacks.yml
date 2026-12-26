@@ -17,6 +17,7 @@ postgres_enabled: true
 garage_enabled: true
 calm_enabled: false  # netuno stack retired (CALM runs on the cluster); its data stays in /opt/stacks/calm
 backup_enabled: true   # restic to Google Cloud Storage (systemd timer, role restic-backup)
+backup_haos_enabled: true   # copy the Home Assistant native backups (scheduled in its UI) into the restic backup
 caddy_enabled: false   # retired: the cluster gateway serves *.<domain>. /opt/stacks/caddy keeps the root CA
 
 # Image versions (tracked by Renovate — see renovate.json)
