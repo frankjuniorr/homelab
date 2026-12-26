@@ -10,3 +10,10 @@ jobs: [publish, habits-monthly, habits-yearly, tasks-weekly, tasks-monthly]
 resources:
   requests: {cpu: 100m, memory: 256Mi}
   limits: {cpu: "1", memory: 1Gi}
+
+web:
+  hostname: acervo.frank.lab.io
+  image: nginxinc/nginx-unprivileged:1.31.7-alpine
+  syncImage: rclone/rclone:1.76.1
+  syncSeconds: 300
+  secretName: acervo-web   # read-only key of the bucket, nothing else

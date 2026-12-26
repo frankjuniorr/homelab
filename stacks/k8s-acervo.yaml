@@ -11,7 +11,7 @@
         fail_msg: "Required variable '{{ item }}' is missing or empty (add it with: just secrets-edit stacks)"
         quiet: true
       loop: [vault_acervo_ticktick_api_key, vault_acervo_openrouter_api_key, vault_garage_acervo_access_key,
-             vault_garage_acervo_secret_key]
+             vault_garage_acervo_secret_key, vault_garage_acervo_web_access_key, vault_garage_acervo_web_secret_key]
       no_log: true
 
     - name: "Read the registry token from 1Password"
@@ -40,6 +40,16 @@
               RCLONE_CONFIG_GARAGE_FORCE_PATH_STYLE: "true"
               RCLONE_CONFIG_GARAGE_ACCESS_KEY_ID: "{{ vault_garage_acervo_access_key }}"
               RCLONE_CONFIG_GARAGE_SECRET_ACCESS_KEY: "{{ vault_garage_acervo_secret_key }}"
+          - name: acervo-web
+            data:
+              ACERVO_REMOTE: "garage:acervo"
+              RCLONE_CONFIG_GARAGE_TYPE: s3
+              RCLONE_CONFIG_GARAGE_PROVIDER: Other
+              RCLONE_CONFIG_GARAGE_ENDPOINT: "http://{{ netuno_ip }}:{{ garage_port }}"
+              RCLONE_CONFIG_GARAGE_REGION: "{{ garage_region }}"
+              RCLONE_CONFIG_GARAGE_FORCE_PATH_STYLE: "true"
+              RCLONE_CONFIG_GARAGE_ACCESS_KEY_ID: "{{ vault_garage_acervo_web_access_key }}"
+              RCLONE_CONFIG_GARAGE_SECRET_ACCESS_KEY: "{{ vault_garage_acervo_web_secret_key }}"
           - name: ghcr-pull
             type: kubernetes.io/dockerconfigjson
             data:
