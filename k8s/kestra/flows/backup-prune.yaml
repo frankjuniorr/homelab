@@ -1,0 +1,43 @@
+id: backup-prune
+namespace: homelab.ops
+description: |
+  Applies the retention (7 daily, 4 weekly, 6 monthly) to the restic repositories in the backup buckets. The
+  machines being backed up cannot delete anything; this flow can, with the item "Restic prune" of the 1Password
+  vault "Homelab | Kestra" (written by `just restic-prune-item`). Run with `dry_run` to only list.
+inputs:
+  - id: dry_run
+    type: BOOL
+    defaults: false
+triggers:
+  - id: every-sunday
+    type: io.kestra.plugin.core.trigger.Schedule
+    cron: "0 9 * * 0"
+    timezone: America/Recife
+tasks:
+  - id: prune
+    type: io.kestra.plugin.scripts.shell.Commands
+    taskRunner: { type: io.kestra.plugin.core.runner.Process }
+    timeout: PT1H
+    env:
+      OP_SERVICE_ACCOUNT_TOKEN: "{{ secret('OP_TOKEN') }}"
+      DRY_RUN: "{{ inputs.dry_run }}"
+    commands:
+      - |
+        set -uo pipefail
+        tmp=$(mktemp -d) || exit 1
+        trap 'rm -rf "$tmp"' EXIT
+        field() { op item get "Restic prune" --vault "Homelab | Kestra" --format json \
+          | python3 -c 'import json,sys; sys.stdout.write(next(f["value"] for f in json.load(sys.stdin)["fields"] if f["label"] == sys.argv[1]))' "$1"; }
+        field key > "$tmp/key.json" || exit 1
+        export GOOGLE_APPLICATION_CREDENTIALS="$tmp/key.json" RESTIC_CACHE_DIR="$tmp/cache"
+        dry=()
+        [ "$DRY_RUN" = true ] && dry=(--dry-run)
+        status=0
+        for origin in homelab local; do
+          echo "== $origin"
+          bucket=$(field "bucket_$origin") && password=$(field "password_$origin") || { status=1; continue; }
+          # one repository failing does not stop the other
+          RESTIC_REPOSITORY="gs:$bucket:/" RESTIC_PASSWORD="$password" \
+            restic forget --retry-lock 30m --prune --keep-daily 7 --keep-weekly 4 --keep-monthly 6 "${dry[@]}" || status=1
+        done
+        exit "$status"

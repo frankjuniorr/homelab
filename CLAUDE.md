@@ -50,6 +50,7 @@ just k8s-calm          # seal the CALM connections (PostgreSQL, Garage, optional
 just app-new <name>    # create/reapply an app of apps.yaml (chart, database, bucket, secrets; needs `op` and the cluster)
 just app-disable <name> # take it off the cluster keeping its data; `just app-purge <name>` destroys the data
 just k8s-kestra        # seal the Kestra connection, login and 1Password token (needs `op` signed in)
+just restic-prune-item # write the 1Password item used by the backup-prune flow (needs `op` signed in)
 just kestra-flows      # upload the flows of k8s/kestra/flows to Kestra (never synced from main)
 just k8s-garage-console # seal the Garage Console login and Garage connections (only when they change)
 just k8s-startpage     # seal the Startpage database connection and initial links
@@ -135,7 +136,7 @@ The project's reference documentation is the Wiki.js running on the cluster: `ht
 
 ## Gotchas
 
-- **Kestra is the homelab's automation center**: every operational procedure, on demand or scheduled, should be a flow in `k8s/kestra/flows/` (uploaded with `just kestra-flows`), with its steps in the wiki. Current flows: `create-app` (prepares an app, no release), `release-app`, `remove-app`, `collect-logs`, `health-check`, `alert-failures` (phone notification through a Home Assistant webhook when a homelab flow fails).
+- **Kestra is the homelab's automation center**: every operational procedure, on demand or scheduled, should be a flow in `k8s/kestra/flows/` (uploaded with `just kestra-flows`), with its steps in the wiki. Current flows: `create-app` (prepares an app, no release), `release-app`, `remove-app`, `backup-prune` (weekly retention of the backup buckets), `collect-logs`, `health-check`, `alert-failures` (phone notification through a Home Assistant webhook when a homelab flow fails).
 - User apps run on the cluster **as Helm charts, and every chart lives in this repo**; app repos only publish images and bump the tag in the chart values here. New single-container apps use the library chart `k8s/charts/app` (see its README), which requires CPU and memory requests and limits. CALM runs on the cluster (`k8s/calm`, `https://calm.<domain>`). The netuno compose stack is disabled (`calm_enabled: false`): `/opt/stacks/calm` keeps the data as of the migration, which gets no later changes — do not re-enable it or delete it without asking.
 - LAN services behind the cluster gateway (Proxmox, AdGuard, Duplicati, Glances, Home Assistant) are declared in `k8s/external/` (see `stacks/CLAUDE.md`).
 - DNS names served by the cluster are listed in `cluster_dns_names` (stacks.yml; AdGuard rewrites them to the gateway, added by the `adguard` tag; removing a stale rewrite is manual). Pods resolve the internal domain through AdGuard (CoreDNS override written by the k3s role).
