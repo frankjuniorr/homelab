@@ -1,0 +1,46 @@
+# Seals the secrets of the Acervo jobs (k8s/acervo/secrets.sealed.yaml): TickTick, OpenRouter, the Garage bucket
+# and the token that pulls the private image. Run with `just k8s-acervo` (needs `op` signed in); commit the result.
+- name: "Seal the Acervo secrets for the cluster"
+  hosts: localhost
+  gather_facts: false
+  tasks:
+    - name: "Assert that every required secret is defined and not empty"
+      ansible.builtin.assert:
+        that:
+          - lookup('ansible.builtin.vars', item, default='') | length > 0
+        fail_msg: "Required variable '{{ item }}' is missing or empty (add it with: just secrets-edit stacks)"
+        quiet: true
+      loop: [vault_acervo_ticktick_api_key, vault_acervo_openrouter_api_key, vault_garage_acervo_access_key,
+             vault_garage_acervo_secret_key]
+      no_log: true
+
+    - name: "Read the registry token from 1Password"
+      ansible.builtin.command:
+        argv: [op, item, get, "GitHub - Token GHCR Acervo", --vault, "Homelab | Local", --fields, credential, --reveal]
+      register: ghcr_token
+      changed_when: false
+      no_log: true
+
+    - name: "Seal and write the secrets"
+      ansible.builtin.include_tasks: tasks/seal-secrets.yml
+      vars:
+        seal_namespace: acervo
+        seal_recipe: k8s-acervo
+        seal_out_file: "{{ playbook_dir }}/../k8s/acervo/secrets.sealed.yaml"
+        seal_secrets:
+          - name: acervo-env
+            data:
+              TICKTICK_API_KEY: "{{ vault_acervo_ticktick_api_key }}"
+              OPENROUTER_API_KEY: "{{ vault_acervo_openrouter_api_key }}"
+              ACERVO_REMOTE: "garage:acervo"
+              RCLONE_CONFIG_GARAGE_TYPE: s3
+              RCLONE_CONFIG_GARAGE_PROVIDER: Other
+              RCLONE_CONFIG_GARAGE_ENDPOINT: "http://{{ netuno_ip }}:{{ garage_port }}"
+              RCLONE_CONFIG_GARAGE_REGION: "{{ garage_region }}"
+              RCLONE_CONFIG_GARAGE_FORCE_PATH_STYLE: "true"
+              RCLONE_CONFIG_GARAGE_ACCESS_KEY_ID: "{{ vault_garage_acervo_access_key }}"
+              RCLONE_CONFIG_GARAGE_SECRET_ACCESS_KEY: "{{ vault_garage_acervo_secret_key }}"
+          - name: ghcr-pull
+            type: kubernetes.io/dockerconfigjson
+            data:
+              .dockerconfigjson: "{{ {'auths': {'ghcr.io': {'auth': ('frankjuniorr:' ~ ghcr_token.stdout) | b64encode}}} | to_json }}"

@@ -1,0 +1,4 @@
+apiVersion: v2
+name: acervo
+description: Scheduled report jobs of the Acervo, started by Kestra
+version: 0.1.0

@@ -1,0 +1,57 @@
+id: acervo-job
+namespace: homelab.acervo
+description: |
+  Runs one report job of the Acervo as a Kubernetes Job (namespace acervo, template CronJob of the same name)
+  and fails when it fails. The data lives in the Garage bucket "acervo".
+inputs:
+  - id: job
+    type: SELECT
+    values: [publish, habits-monthly, habits-yearly, tasks-weekly, tasks-monthly]
+    defaults: publish
+# every job rebuilds and uploads the same site: never two at once
+concurrency:
+  limit: 1
+  behavior: QUEUE
+tasks:
+  - id: run
+    type: io.kestra.plugin.scripts.shell.Commands
+    taskRunner: { type: io.kestra.plugin.core.runner.Process }
+    interpreter: [/bin/bash, -c]
+    env:
+      JOB: "{{ inputs.job }}"
+      EXECUTION: "{{ execution.id }}"
+    commands:
+      - |
+        set -euo pipefail
+        name="$JOB-$(printf %s "$EXECUTION" | tr '[:upper:]' '[:lower:]' | cut -c1-8)"
+        kubectl -n acervo create job --from="cronjob/$JOB" "$name"
+        # the Job has its own deadline (30 min); this one only covers it never reporting
+        for _ in $(seq 400); do
+          read -r ok failed <<< "$(kubectl -n acervo get job "$name" -o jsonpath='{.status.conditions[?(@.type=="Complete")].status}{"-"} {.status.conditions[?(@.type=="Failed")].status}{"-"}')"
+          [ "$ok" = "True-" ] || [ "$failed" = "True-" ] && break
+          sleep 5
+        done
+        kubectl -n acervo logs "job/$name" --tail=500 || true
+        [ "$ok" = "True-" ]
+triggers:
+  # same schedules as the Hermes crons, which keep running until the cutover
+  - id: tasks-weekly
+    type: io.kestra.plugin.core.trigger.Schedule
+    cron: "30 7 * * 1"
+    timezone: America/Sao_Paulo
+    inputs: {job: tasks-weekly}
+  - id: tasks-monthly
+    type: io.kestra.plugin.core.trigger.Schedule
+    cron: "0 8 1 * *"
+    timezone: America/Sao_Paulo
+    inputs: {job: tasks-monthly}
+  - id: habits-monthly
+    type: io.kestra.plugin.core.trigger.Schedule
+    cron: "30 8 1 * *"
+    timezone: America/Sao_Paulo
+    inputs: {job: habits-monthly}
+  - id: habits-yearly
+    type: io.kestra.plugin.core.trigger.Schedule
+    cron: "0 9 1 1 *"
+    timezone: America/Sao_Paulo
+    inputs: {job: habits-yearly}

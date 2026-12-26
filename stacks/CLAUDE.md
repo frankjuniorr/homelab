@@ -65,6 +65,13 @@ Web and terminal interfaces for the Garage, from the [garage-console](https://gi
 - The card in the Homepage comes from the HTTPRoute annotations; the wildcard DNS already resolves the name.
 - `app-purge` needs the app disabled and merged; it writes a final dump to `~/homelab-purged/` and keeps a copy in the private Garage bucket `purged-apps`, which Garage expires after 90 days (`ARCHIVE_DAYS`; the nightly mirror keeps expired dumps for `garage_backup_keep_days` more).
 
+## Acervo jobs (on the cluster)
+
+- Chart `k8s/acervo` (namespace `acervo`): one suspended CronJob per job, used only as the template of the Jobs created by the Kestra flow `homelab.acervo.acervo-job` (schedules live in the flow; one execution at a time). The image comes from the private `acervo` repo; bump `image.tag` by hand.
+- Data in the Garage bucket `acervo` (key `app-acervo`), downloaded by each job and uploaded at the end; covered by the Garage mirror like every bucket.
+- `just k8s-acervo` seals `vault_acervo_ticktick_api_key`, `vault_acervo_openrouter_api_key`, `vault_garage_acervo_access_key`/`_secret_key` and the registry token (1Password "Homelab | Local", "GitHub - Token GHCR Acervo").
+- Kestra may create Jobs in that namespace (so it can reach its secrets) and nothing else there.
+
 ## Kestra (on the cluster)
 
 Operations flows. Helm chart in `k8s/kestra/` (Argo CD app `k8s/apps/kestra.yaml`), `https://kestra.<domain>`, database `kestra` of the `postgres` stack, no volume (execution files are lost on restart).
