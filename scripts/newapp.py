@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Phases of the "create app" Kestra flow (k8s/kestra/flows/create-app.yaml).
 
-check -> repo -> release -> chart (pull request) -> [approval in Kestra] -> merge -> register
+check -> repo -> chart (pull request) -> [approval in Kestra] -> merge -> register
+No release and no deploy here: the app is prepared and stays unpublished until the release-app flow.
 Every phase can run again: what already exists is kept. Inputs come from NEWAPP_* variables, credentials from
 1Password (vault "Homelab | Kestra") and are never printed. Templates are only used, never created: any repository
 of the owner marked as template with the topic `homelab-app`.
@@ -177,7 +178,7 @@ def chart():
         else:
             run(["git", "checkout", "-q", "-b", branch], cwd=work)
         argv = [sys.executable, str(CODE / "scripts/app.py"), "new", NAME, "--title", TITLE, "--description", DESCRIPTION,
-                "--image", f"ghcr.io/{OWNER}/{NAME}", "--version", VERSION]
+                "--image", f"ghcr.io/{OWNER}/{NAME}", "--version", VERSION, "--unpublished"]
         argv += ["--database"] * DATABASE + ["--bucket"] * BUCKET
         engine = dict(os.environ, APP_ROOT=str(work), APP_IN_CLUSTER="1", HOMELAB_DOMAIN=DOMAIN)
         if BUCKET:
@@ -199,7 +200,7 @@ def chart():
         url = run(["gh", "pr", "create", "--repo", REPO, "--base", "main", "--head", branch,
                    "--title", f"✨ feat(k8s): add the {NAME} app",
                    "--body", f"Created by the Kestra flow from the template {TEMPLATE}: chart, Argo CD app"
-                             f"{', database' if DATABASE else ''}{', bucket' if BUCKET else ''}. Merging deploys it."],
+                             f"{', database' if DATABASE else ''}{', bucket' if BUCKET else ''}. Nothing is deployed until its first release (flow release-app)."],
                   env=env).stdout.strip()
     print(f"pull request: {url}")
     out(pull_request=url)
@@ -215,20 +216,7 @@ def merge():
             print(f"merged {url}")
         elif state != "MERGED":
             fail(f"{url} is {state}")
-    # from now on a release in the app repository deploys by itself
-    full = f"{OWNER}/{NAME}"
-    body = {"name": "HOMELAB_DEPLOY", "value": "true"}
-    if api(env, f"repos/{full}/actions/variables/HOMELAB_DEPLOY", missing_ok=True) is None:
-        api(env, f"repos/{full}/actions/variables", "POST", body)
-    host = f"{NAME}.{DOMAIN}"
-    for _ in range(80):
-        # availability only, no credentials sent: the internal CA is not in the image
-        code = run(["curl", "-sk", "-m", "10", "-o", "/dev/null", "-w", "%{http_code}", f"https://{host}/healthz"], check=False).stdout
-        if code == "200":
-            print(f"https://{host} is up")
-            return out(url=f"https://{host}")
-        time.sleep(15)
-    fail(f"https://{host}/healthz did not answer 200 in 20 minutes; check the app in Argo CD")
+    print(f"prepared: develop in https://github.com/{OWNER}/{NAME} and publish with the release-app flow")
 
 
 # --- Plane and Wiki.js -------------------------------------------------------------------------------------------
@@ -280,7 +268,7 @@ def register_wiki(repository):
 
     data = ", ".join(x for x, on in (("banco PostgreSQL", DATABASE), ("bucket no Garage", BUCKET)) if on) or "nenhum"
     pages = {
-        f"homelab/servicos/{NAME}": (TITLE, f"{DESCRIPTION}\n\n## ☸️ No cluster\n\n- `https://{NAME}.<domain>`, chart `k8s/{NAME}` (gerado de `apps.yaml`).\n"
+        f"homelab/servicos/{NAME}": (TITLE, f"{DESCRIPTION}\n\n## ☸️ No cluster\n\n- Publicado pelo flow `release-app`; endereço `https://{NAME}.<domain>`, chart `k8s/{NAME}` (gerado de `apps.yaml`).\n"
                                             f"- Repositório: [{OWNER}/{NAME}]({repository}), criado do template `{TEMPLATE}`.\n- Dados: {data}.\n"),
         f"apps/{NAME}/visao-geral": (f"{TITLE}: visão geral", f"{DESCRIPTION}\n\n## 🎯 Conceito\n\nA preencher: universo metafórico, estética e logomarca.\n\n"
                                                               f"## 🔗 Links\n\n- [Serviço no homelab](/homelab/servicos/{NAME})\n- [Repositório]({repository})\n"),

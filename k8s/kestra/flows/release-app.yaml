@@ -1,0 +1,73 @@
+id: release-app
+namespace: homelab.apps
+description: |
+  Releases a version of an app: tags the repository (GitHub Actions builds the image) and, when the homelab is not
+  at that version yet (always on the first release), opens a pull request, pauses, merges and checks the app.
+inputs:
+  - id: name
+    type: STRING
+    description: Name of the app, as in apps.yaml
+    validator: ^[a-z][a-z0-9-]{1,30}$
+  - id: version
+    type: STRING
+    description: X.Y.Z (an existing tag is reused)
+    defaults: 0.1.0
+    validator: ^[0-9]+\.[0-9]+\.[0-9]+$
+tasks:
+  - id: preflight
+    type: io.kestra.plugin.scripts.shell.Commands
+    taskRunner: { type: io.kestra.plugin.core.runner.Process }
+    env:
+      OP_SERVICE_ACCOUNT_TOKEN: "{{ secret('OP_TOKEN') }}"
+      RELEASE_NAME: "{{ inputs.name }}"
+      RELEASE_VERSION: "{{ inputs.version }}"
+    commands:
+      - |
+        set -e
+        git clone -q https://github.com/frankjuniorr/homelab.git code
+        git -C code checkout -q __REVISION__
+        python3 code/scripts/releaseapp.py check
+  - id: tag_and_build
+    type: io.kestra.plugin.scripts.shell.Commands
+    taskRunner: { type: io.kestra.plugin.core.runner.Process }
+    env:
+      OP_SERVICE_ACCOUNT_TOKEN: "{{ secret('OP_TOKEN') }}"
+      RELEASE_NAME: "{{ inputs.name }}"
+      RELEASE_VERSION: "{{ inputs.version }}"
+    commands:
+      - |
+        set -e
+        git clone -q https://github.com/frankjuniorr/homelab.git code
+        git -C code checkout -q __REVISION__
+        python3 code/scripts/releaseapp.py tag
+  - id: pull_request
+    type: io.kestra.plugin.scripts.shell.Commands
+    taskRunner: { type: io.kestra.plugin.core.runner.Process }
+    env:
+      OP_SERVICE_ACCOUNT_TOKEN: "{{ secret('OP_TOKEN') }}"
+      RELEASE_NAME: "{{ inputs.name }}"
+      RELEASE_VERSION: "{{ inputs.version }}"
+    commands:
+      - |
+        set -e
+        git clone -q https://github.com/frankjuniorr/homelab.git code
+        git -C code checkout -q __REVISION__
+        python3 code/scripts/releaseapp.py pull_request
+  - id: review
+    type: io.kestra.plugin.core.flow.Pause
+    runIf: "{{ outputs.pull_request.vars.pull_request != '' }}"
+    description: Review the pull request (link in the logs of pull_request), then Resume to publish.
+  - id: deploy
+    type: io.kestra.plugin.scripts.shell.Commands
+    taskRunner: { type: io.kestra.plugin.core.runner.Process }
+    env:
+      OP_SERVICE_ACCOUNT_TOKEN: "{{ secret('OP_TOKEN') }}"
+      RELEASE_NAME: "{{ inputs.name }}"
+      RELEASE_VERSION: "{{ inputs.version }}"
+      RELEASE_PR: "{{ outputs.pull_request.vars.pull_request }}"
+    commands:
+      - |
+        set -e
+        git clone -q https://github.com/frankjuniorr/homelab.git code
+        git -C code checkout -q __REVISION__
+        python3 code/scripts/releaseapp.py deploy

@@ -1,8 +1,8 @@
 id: create-app
 namespace: homelab.apps
 description: |
-  New app from an existing template: repository, first release, chart, database, bucket, secrets, pull request.
-  It pauses for review; resume to merge (which deploys), check the app and create the wiki pages and Plane items.
+  New app from an existing template: repository, database, bucket, secrets, chart, pull request, wiki and Plane.
+  It does NOT release or deploy: develop first, then use release-app. It pauses for review before merging.
   Restarting a failed execution is safe: what exists is kept.
 inputs:
   - id: name
@@ -63,23 +63,6 @@ tasks:
         git clone -q https://github.com/frankjuniorr/homelab.git code
         git -C code checkout -q __REVISION__
         python3 code/scripts/newapp.py repo
-  - id: first_release
-    type: io.kestra.plugin.scripts.shell.Commands
-    taskRunner: { type: io.kestra.plugin.core.runner.Process }
-    env:
-      OP_SERVICE_ACCOUNT_TOKEN: "{{ secret('OP_TOKEN') }}"
-      NEWAPP_NAME: "{{ inputs.name }}"
-      NEWAPP_TITLE: "{{ inputs.title }}"
-      NEWAPP_DESCRIPTION: "{{ inputs.description }}"
-      NEWAPP_TEMPLATE: "{{ inputs.template }}"
-      NEWAPP_DATABASE: "{{ inputs.database }}"
-      NEWAPP_BUCKET: "{{ inputs.bucket }}"
-    commands:
-      - |
-        set -e
-        git clone -q https://github.com/frankjuniorr/homelab.git code
-        git -C code checkout -q __REVISION__
-        python3 code/scripts/newapp.py release
   - id: pull_request
     type: io.kestra.plugin.scripts.shell.Commands
     taskRunner: { type: io.kestra.plugin.core.runner.Process }
@@ -99,8 +82,8 @@ tasks:
         python3 code/scripts/newapp.py chart
   - id: review
     type: io.kestra.plugin.core.flow.Pause
-    description: Review the pull request (link in the logs of pull_request), then Resume to merge and deploy.
-  - id: deploy
+    description: Review the pull request (link in the logs of pull_request), then Resume to merge.
+  - id: merge
     type: io.kestra.plugin.scripts.shell.Commands
     taskRunner: { type: io.kestra.plugin.core.runner.Process }
     env:

@@ -1,0 +1,104 @@
+id: remove-app
+namespace: homelab.apps
+description: |
+  Removes an app created from apps.yaml. `disable` takes it off the cluster and keeps the data (run create-app's
+  engine again to bring it back). `delete` also destroys database, bucket and secrets, after a final dump that is
+  attached to the execution. It pauses before changing anything: Resume to go on.
+inputs:
+  - id: name
+    type: STRING
+    description: Name of the app, as in apps.yaml
+    validator: ^[a-z][a-z0-9-]{1,30}$
+  - id: mode
+    type: SELECT
+    values: [disable, delete]
+    defaults: disable
+  - id: confirm
+    type: STRING
+    description: "Only for delete: type the app name again. The data cannot be brought back by this flow."
+    required: false
+  - id: delete_repository
+    type: BOOL
+    description: "Only for delete: also delete the GitHub repository"
+    defaults: false
+tasks:
+  - id: preflight
+    type: io.kestra.plugin.scripts.shell.Commands
+    taskRunner: { type: io.kestra.plugin.core.runner.Process }
+    env:
+      OP_SERVICE_ACCOUNT_TOKEN: "{{ secret('OP_TOKEN') }}"
+      REMOVE_NAME: "{{ inputs.name }}"
+      REMOVE_MODE: "{{ inputs.mode }}"
+      REMOVE_CONFIRM: "{{ inputs.confirm ?? '' }}"
+      REMOVE_REPOSITORY: "{{ inputs.delete_repository }}"
+    commands:
+      - |
+        set -e
+        git clone -q https://github.com/frankjuniorr/homelab.git code
+        git -C code checkout -q __REVISION__
+        python3 code/scripts/removeapp.py check
+  - id: pull_request
+    type: io.kestra.plugin.scripts.shell.Commands
+    taskRunner: { type: io.kestra.plugin.core.runner.Process }
+    env:
+      OP_SERVICE_ACCOUNT_TOKEN: "{{ secret('OP_TOKEN') }}"
+      REMOVE_NAME: "{{ inputs.name }}"
+      REMOVE_MODE: "{{ inputs.mode }}"
+      REMOVE_CONFIRM: "{{ inputs.confirm ?? '' }}"
+      REMOVE_REPOSITORY: "{{ inputs.delete_repository }}"
+    commands:
+      - |
+        set -e
+        git clone -q https://github.com/frankjuniorr/homelab.git code
+        git -C code checkout -q __REVISION__
+        python3 code/scripts/removeapp.py disable_pr
+  - id: review
+    type: io.kestra.plugin.core.flow.Pause
+    description: Review the pull request (link in the logs of pull_request) and the preflight summary, then Resume. In delete mode the data is destroyed right after.
+  - id: disable
+    type: io.kestra.plugin.scripts.shell.Commands
+    taskRunner: { type: io.kestra.plugin.core.runner.Process }
+    env:
+      OP_SERVICE_ACCOUNT_TOKEN: "{{ secret('OP_TOKEN') }}"
+      REMOVE_NAME: "{{ inputs.name }}"
+      REMOVE_MODE: "{{ inputs.mode }}"
+      REMOVE_CONFIRM: "{{ inputs.confirm ?? '' }}"
+      REMOVE_REPOSITORY: "{{ inputs.delete_repository }}"
+      REMOVE_PR: "{{ outputs.pull_request.vars.pull_request }}"
+    commands:
+      - |
+        set -e
+        git clone -q https://github.com/frankjuniorr/homelab.git code
+        git -C code checkout -q __REVISION__
+        python3 code/scripts/removeapp.py disable
+  - id: purge
+    type: io.kestra.plugin.scripts.shell.Commands
+    taskRunner: { type: io.kestra.plugin.core.runner.Process }
+    env:
+      OP_SERVICE_ACCOUNT_TOKEN: "{{ secret('OP_TOKEN') }}"
+      REMOVE_NAME: "{{ inputs.name }}"
+      REMOVE_MODE: "{{ inputs.mode }}"
+      REMOVE_CONFIRM: "{{ inputs.confirm ?? '' }}"
+      REMOVE_REPOSITORY: "{{ inputs.delete_repository }}"
+    outputFiles: ["purged/*"]
+    commands:
+      - |
+        set -e
+        git clone -q https://github.com/frankjuniorr/homelab.git code
+        git -C code checkout -q __REVISION__
+        python3 code/scripts/removeapp.py purge
+  - id: repository
+    type: io.kestra.plugin.scripts.shell.Commands
+    taskRunner: { type: io.kestra.plugin.core.runner.Process }
+    env:
+      OP_SERVICE_ACCOUNT_TOKEN: "{{ secret('OP_TOKEN') }}"
+      REMOVE_NAME: "{{ inputs.name }}"
+      REMOVE_MODE: "{{ inputs.mode }}"
+      REMOVE_CONFIRM: "{{ inputs.confirm ?? '' }}"
+      REMOVE_REPOSITORY: "{{ inputs.delete_repository }}"
+    commands:
+      - |
+        set -e
+        git clone -q https://github.com/frankjuniorr/homelab.git code
+        git -C code checkout -q __REVISION__
+        python3 code/scripts/removeapp.py repository
