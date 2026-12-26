@@ -3,7 +3,7 @@ name: Kestra image
 # Builds k8s/kestra/image and pushes it to GHCR. The tag must match `image.tag` in k8s/kestra/values.yaml.
 on:
   push:
-    paths: [k8s/kestra/image/**, .github/workflows/kestra-image.yml]
+    paths: [k8s/kestra/image/**, k8s/kestra/values.yaml, .github/workflows/kestra-image.yml]
   workflow_dispatch:
 
 permissions: {}
@@ -21,13 +21,18 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: Build and push
+      - name: Build and push a new tag
         env:
           TOKEN: ${{ github.token }}
           ACTOR: ${{ github.actor }}
         run: |
           set -euo pipefail
           tag="$(yq -r '.image.tag' k8s/kestra/values.yaml)"
-          docker build --label org.opencontainers.image.source="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" -t "$IMAGE:$tag" k8s/kestra/image
           echo "$TOKEN" | docker login ghcr.io -u "$ACTOR" --password-stdin
+          # A published tag is never replaced: nodes cache it, and a different content under it would reach only some.
+          if docker manifest inspect "$IMAGE:$tag" >/dev/null 2>&1; then
+            echo "::warning::$IMAGE:$tag already exists; bump image.tag in k8s/kestra/values.yaml to publish changes"
+            exit 0
+          fi
+          docker build --label org.opencontainers.image.source="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" -t "$IMAGE:$tag" k8s/kestra/image
           docker push "$IMAGE:$tag"
