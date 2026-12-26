@@ -3,7 +3,8 @@ namespace: homelab.apps
 description: |
   Removes an app created from apps.yaml. `disable` takes it off the cluster and keeps the data (run create-app's
   engine again to bring it back). `delete` also destroys database, bucket and secrets, after a final dump that is
-  attached to the execution. It pauses before changing anything: Resume to go on.
+  attached to the execution. Plane project and wiki pages made by create-app are archived/marked (disable) or
+  deleted (delete). It pauses before changing anything: Resume to go on.
 inputs:
   - id: name
     type: STRING
@@ -87,6 +88,21 @@ tasks:
         git clone -q https://github.com/frankjuniorr/homelab.git code
         git -C code checkout -q __REVISION__
         python3 code/scripts/removeapp.py purge
+  - id: unregister
+    type: io.kestra.plugin.scripts.shell.Commands
+    taskRunner: { type: io.kestra.plugin.core.runner.Process }
+    env:
+      OP_SERVICE_ACCOUNT_TOKEN: "{{ secret('OP_TOKEN') }}"
+      REMOVE_NAME: "{{ inputs.name }}"
+      REMOVE_MODE: "{{ inputs.mode }}"
+      REMOVE_CONFIRM: "{{ inputs.confirm ?? '' }}"
+      REMOVE_REPOSITORY: "{{ inputs.delete_repository }}"
+    commands:
+      - |
+        set -e
+        git clone -q https://github.com/frankjuniorr/homelab.git code
+        git -C code checkout -q __REVISION__
+        python3 code/scripts/removeapp.py unregister
   - id: repository
     type: io.kestra.plugin.scripts.shell.Commands
     taskRunner: { type: io.kestra.plugin.core.runner.Process }

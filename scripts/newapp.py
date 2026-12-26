@@ -16,6 +16,9 @@ VERSION = "0.1.0"
 DOMAIN = os.environ.get("HOMELAB_DOMAIN", "frank.lab.io")
 VAULT = "Homelab | Kestra"
 CODE = pathlib.Path(__file__).resolve().parent.parent
+WIKI = "http://wikijs.wikijs.svc:3000"   # inside the cluster: the token never leaves it
+# Marks what create-app made: remove-app only touches pages and Plane projects that carry it.
+MARK = "criad{} pelo flow `create-app`"
 BOT = ["-c", "user.name=homelab-kestra[bot]", "-c", "user.email=homelab-kestra@users.noreply.github.com"]
 
 NAME = os.environ.get("NEWAPP_NAME", "")
@@ -220,19 +223,36 @@ def merge():
 
 
 # --- Plane and Wiki.js -------------------------------------------------------------------------------------------
-def http(url, key_header, body=None):
-    req = urllib.request.Request(url, data=json.dumps(body).encode() if body else None, headers={
+def http(url, key_header, body=None, method=None):
+    req = urllib.request.Request(url, data=json.dumps(body).encode() if body else None, method=method, headers={
         **key_header, "Content-Type": "application/json", "Accept": "application/json, text/event-stream",
         "User-Agent": "homelab-kestra"})
     with urllib.request.urlopen(req, timeout=60) as response:
-        return json.load(response)
+        raw = response.read()
+        return json.loads(raw) if raw else {}
+
+
+def wiki_key():
+    return {"Authorization": f"Bearer {secret('Wiki.js API token')}"}
+
+
+def wiki_tool(key, name, arguments):
+    reply = http(f"{WIKI}/_mcp", key, {"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {"name": name, "arguments": arguments}})
+    return reply.get("result", {"isError": True, "content": [{"text": str(reply.get("error"))}]})
+
+
+def wiki_paths(name):
+    return [f"homelab/servicos/{name}", f"apps/{name}/visao-geral"]
+
+
+def plane():
+    """Base URL, auth header and private fields (they are in 1Password, not in this repository)."""
+    item = lambda field: secret("Plane API key", field)
+    return f"https://api.plane.so/api/v1/workspaces/{item('workspace')}", {"X-API-Key": item("credential")}, item
 
 
 def register_plane(repository, pull_request):
-    # workspace, board, label and assignee are private: they are fields of the 1Password item, not of this repository
-    item = lambda field: secret("Plane API key", field)
-    base = f"https://api.plane.so/api/v1/workspaces/{item('workspace')}"
-    key = {"X-API-Key": item("credential")}
+    base, key, item = plane()
     board, label, assignee = item("board"), item("label"), item("assignee")
     projects = http(f"{base}/projects/", key)["results"]
     homelab = next(p for p in projects if p["identifier"] == board)["id"]
@@ -254,18 +274,13 @@ def register_plane(repository, pull_request):
     name = f"App - {TITLE}"
     identifier = re.sub(r"[^A-Z0-9]", "", NAME.upper())[:10]
     if not any(p["name"] == name or p["identifier"] == identifier for p in projects):
-        http(f"{base}/projects/", key, {"name": name, "identifier": identifier, "description": DESCRIPTION})
+        http(f"{base}/projects/", key, {"name": name, "identifier": identifier,
+                                         "description": f"{DESCRIPTION}\n\nProject {MARK.format('o')}."})
         print(f"plane: project '{name}' created")
 
 
 def register_wiki(repository):
-    url = "http://wikijs.wikijs.svc:3000/_mcp"   # inside the cluster: the token never leaves it
-    key = {"Authorization": f"Bearer {secret('Wiki.js API token')}"}
-
-    def tool(name, arguments):
-        reply = http(url, key, {"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {"name": name, "arguments": arguments}})
-        return reply.get("result", {"isError": True, "content": [{"text": str(reply.get("error"))}]})
-
+    key = wiki_key()
     data = ", ".join(x for x, on in (("banco PostgreSQL", DATABASE), ("bucket no Garage", BUCKET)) if on) or "nenhum"
     pages = {
         f"homelab/servicos/{NAME}": (TITLE, f"{DESCRIPTION}\n\n## ☸️ No cluster\n\n- Publicado pelo flow `release-app`; endereço `https://{NAME}.<domain>`, chart `k8s/{NAME}` (gerado de `apps.yaml`).\n"
@@ -274,9 +289,10 @@ def register_wiki(repository):
                                                               f"## 🔗 Links\n\n- [Serviço no homelab](/homelab/servicos/{NAME})\n- [Repositório]({repository})\n"),
     }
     for path, (title, content) in pages.items():
-        if not tool("get_page", {"path": path}).get("isError"):
+        if not wiki_tool(key, "get_page", {"path": path}).get("isError"):
             continue
-        result = tool("create_page", {"path": path, "title": title, "content": content, "reason": "Criada pelo flow create-app."})
+        content = f"> [!NOTE]\n> Página {MARK.format('a')}.\n\n{content}"
+        result = wiki_tool(key, "create_page", {"path": path, "title": title, "content": content, "reason": "Criada pelo flow create-app."})
         if result.get("isError"):
             fail(f"wiki {path}: {result['content'][0]['text'][:300]}")
         print(f"wiki: {path} created")
