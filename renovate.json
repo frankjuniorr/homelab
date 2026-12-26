@@ -9,6 +9,11 @@
   },
   "packageRules": [
     {
+      "description": "Kestra stays on the 2.0 LTS line",
+      "matchPackageNames": ["kestra/kestra"],
+      "allowedVersions": "/^v2\\.0\\./"
+    },
+    {
       "description": "PostgreSQL major upgrades need a dump/restore: do them by hand",
       "matchDatasources": ["docker"],
       "matchPackageNames": ["postgres"],
