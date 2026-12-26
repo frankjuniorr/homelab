@@ -45,7 +45,7 @@ tasks:
         set -e
         git clone -q https://github.com/frankjuniorr/homelab.git code
         git -C code checkout -q __REVISION__
-        python3 code/scripts/newapp.py check
+        python3 -u code/scripts/newapp.py check
   - id: repository
     type: io.kestra.plugin.scripts.shell.Commands
     taskRunner: { type: io.kestra.plugin.core.runner.Process }
@@ -62,7 +62,7 @@ tasks:
         set -e
         git clone -q https://github.com/frankjuniorr/homelab.git code
         git -C code checkout -q __REVISION__
-        python3 code/scripts/newapp.py repo
+        python3 -u code/scripts/newapp.py repo
   - id: pull_request
     type: io.kestra.plugin.scripts.shell.Commands
     taskRunner: { type: io.kestra.plugin.core.runner.Process }
@@ -79,7 +79,7 @@ tasks:
         set -e
         git clone -q https://github.com/frankjuniorr/homelab.git code
         git -C code checkout -q __REVISION__
-        python3 code/scripts/newapp.py chart
+        python3 -u code/scripts/newapp.py chart
   - id: waiting_for_you
     type: io.kestra.plugin.core.log.Log
     message: |
@@ -108,7 +108,7 @@ tasks:
         set -e
         git clone -q https://github.com/frankjuniorr/homelab.git code
         git -C code checkout -q __REVISION__
-        python3 code/scripts/newapp.py merge
+        python3 -u code/scripts/newapp.py merge
   - id: register
     type: io.kestra.plugin.scripts.shell.Commands
     taskRunner: { type: io.kestra.plugin.core.runner.Process }
@@ -126,4 +126,4 @@ tasks:
         set -e
         git clone -q https://github.com/frankjuniorr/homelab.git code
         git -C code checkout -q __REVISION__
-        python3 code/scripts/newapp.py register
+        python3 -u code/scripts/newapp.py register

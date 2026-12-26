@@ -9,7 +9,7 @@ import os, pathlib, re, sys, tempfile, time
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import newapp
-from newapp import OWNER, REPO, api, clone, fail, github, out, run, secret
+from newapp import OWNER, REPO, api, clone, fail, github, out, run, secret, waiting
 from removeapp import branch_with, entry, merge
 
 NAME = os.environ.get("RELEASE_NAME", "")
@@ -62,13 +62,20 @@ def deploy():
     else:
         print("note: no deploy token in the Kestra vault, release each version with this flow")
     host = f"{NAME}.{newapp.DOMAIN}"
-    for _ in range(80):
+    for attempt in range(80):
         image = run(["kubectl", "get", "deployment", "-n", NAME, "-o", "jsonpath={..image}"], check=False).stdout
         # availability only, no credentials sent: the internal CA is not in the image
         code = run(["curl", "-sk", "-m", "10", "-o", "/dev/null", "-w", "%{http_code}", f"https://{host}/healthz"], check=False).stdout
         if image.endswith(f":{VERSION}") and code == "200":
             print(f"https://{host} is up with {VERSION}")
             return out(url=f"https://{host}")
+        if not image:   # first publication: Argo CD only reads main every 3 minutes
+            waiting(attempt, f"Esperando o Argo CD criar o app {NAME} no cluster (ele lê a main a cada 3 minutos)",
+                    newapp.argocd("root"))
+        elif not image.endswith(f":{VERSION}"):
+            waiting(attempt, f"Esperando o Argo CD trocar a imagem de {NAME} para {VERSION}", newapp.argocd(NAME))
+        else:
+            waiting(attempt, f"Versão {VERSION} no cluster; esperando https://{host} responder", newapp.argocd(NAME))
         time.sleep(15)
     fail(f"https://{host} is not serving {VERSION} after 20 minutes; check the app in Argo CD")
 
