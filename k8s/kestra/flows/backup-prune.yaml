@@ -33,10 +33,10 @@ tasks:
         dry=()
         [ "$DRY_RUN" = true ] && dry=(--dry-run)
         status=0
-        for origin in homelab local; do
+        for origin in homelab local vps; do
           echo "== $origin"
           bucket=$(field "bucket_$origin") && password=$(field "password_$origin") || { status=1; continue; }
-          # one repository failing does not stop the other
+          # one repository failing does not stop the others
           RESTIC_REPOSITORY="gs:$bucket:/" RESTIC_PASSWORD="$password" \
             restic forget --retry-lock 30m --prune --keep-daily 7 --keep-weekly 4 --keep-monthly 6 "${dry[@]}" || status=1
         done

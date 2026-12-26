@@ -15,7 +15,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 ANSIBLE_VAULT = ROOT / "stacks/group_vars/all/vault.yml"
 VAULT_PASS = Path.home() / ".config/homelab-iac/.vault_pass"
-ORIGINS = ["homelab", "local"]
+ORIGINS = ["homelab", "local", "vps"]
 ITEM = "Restic prune"
 VAULT = "Homelab | Kestra"
 
