@@ -187,8 +187,7 @@ def chart():
         if BUCKET:
             engine["GARAGE_ADMIN_TOKEN"] = secret("Garage admin token")
         run(argv, env=engine, show=True)
-        run(["git", "add", "-A", "apps.yaml", f"k8s/{NAME}/Chart.yaml", f"k8s/{NAME}/values.yaml",
-             f"k8s/{NAME}/templates", f"k8s/apps/{NAME}.yaml"], cwd=work)
+        run(["git", "add", "-A"], cwd=work)   # fresh clone; an unpublished app has no Argo CD file yet
         if run(["git", "status", "--porcelain"], cwd=work).stdout.strip():
             run([sys.executable, str(CODE / "scripts/check-secrets.py")], cwd=work,
                 env=dict(os.environ, CHECK_SECRETS_NO_VAULT="1"), show=True)
