@@ -21,11 +21,11 @@ inputs:
     values: [go-app-template]
     defaults: go-app-template
   - id: database
-    type: BOOLEAN
+    type: BOOL
     description: Needs PostgreSQL
     defaults: false
   - id: bucket
-    type: BOOLEAN
+    type: BOOL
     description: Needs S3 (Garage)
     defaults: false
 tasks:
