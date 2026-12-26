@@ -154,6 +154,17 @@ def purge():
     out(pull_request=url)
 
 
+def unsubscribe_feed():
+    api_ = newapp.freshrss()
+    if not api_:
+        return
+    call, subscriptions = api_
+    for feed in subscriptions():
+        if feed["url"] == newapp.feed_url():
+            call("/subscription/edit", {"ac": "unsubscribe", "s": feed["id"], "T": call("/token").strip()})
+            print("freshrss: release feed removed")
+
+
 def unregister():
     """The opposite of create-app's register: Plane project and wiki pages."""
     today = datetime.date.today().isoformat()
@@ -174,6 +185,8 @@ def unregister():
                 "edits": [{"oldText": mark, "newText": f"{mark}\n> **App desativado em {today}.**"}]})
             print(f"wiki: {path} " + ("not marked: " + result["content"][0]["text"][:200] if result.get("isError") else "marked as disabled"))
 
+    if MODE == "delete":
+        unsubscribe_feed()
     base, key, item = newapp.plane()
     project = plane_project(base, key)
     if not project:

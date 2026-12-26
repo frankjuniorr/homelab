@@ -7,7 +7,7 @@ Every phase can run again: what already exists is kept. Inputs come from NEWAPP_
 1Password (vault "Homelab | Kestra") and are never printed. Templates are only used, never created: any repository
 of the owner marked as template with the topic `homelab-app`.
 """
-import datetime, json, os, pathlib, re, subprocess, sys, tempfile, time, urllib.error, urllib.request
+import datetime, json, os, pathlib, re, subprocess, sys, tempfile, time, urllib.error, urllib.parse, urllib.request
 
 OWNER = "frankjuniorr"
 REPO = f"{OWNER}/homelab"
@@ -310,10 +310,55 @@ def register_wiki(repository):
         print(f"wiki: {path} created")
 
 
+# --- FreshRSS ----------------------------------------------------------------------------------------------------
+FEED_CATEGORY = "📦 Repositories"
+
+
+def freshrss():
+    """(call, subscriptions) on the Google Reader API of FreshRSS, or None when it is not configured."""
+    item = lambda field: secret("FreshRSS API", field, optional=True)
+    base, user, password = item("url"), item("username"), item("credential")
+    if not (base and user and password):
+        print('WARNING: no "FreshRSS API" item in the Kestra vault: the release feed was not touched')
+        return None
+
+    def request(path, data=None, auth=None):
+        req = urllib.request.Request(base + path, data=urllib.parse.urlencode(data).encode() if data else None,
+                                     headers={"User-Agent": "homelab-kestra", **({"Authorization": f"GoogleLogin auth={auth}"} if auth else {})})
+        with urllib.request.urlopen(req, timeout=60) as response:
+            return response.read().decode()
+
+    login = request("/accounts/ClientLogin", {"Email": user, "Passwd": password})
+    auth = next(line.split("=", 1)[1] for line in login.splitlines() if line.startswith("Auth="))
+    call = lambda path, data=None: request(f"/reader/api/0{path}", data, auth)
+    return call, lambda: json.loads(call("/subscription/list?output=json"))["subscriptions"]
+
+
+def feed_url():
+    return f"https://github.com/{OWNER}/{NAME}/releases.atom"
+
+
+def register_feed():
+    api_ = freshrss()
+    if not api_:
+        return
+    call, subscriptions = api_
+    if any(s["url"] == feed_url() for s in subscriptions()):
+        return
+    token = call("/token").strip()
+    call("/subscription/quickadd", {"quickadd": feed_url(), "T": token})
+    added = next((s for s in subscriptions() if s["url"] == feed_url()), None)
+    if not added:
+        fail(f"freshrss: {feed_url()} was not subscribed")
+    call("/subscription/edit", {"ac": "edit", "s": added["id"], "a": f"user/-/label/{FEED_CATEGORY}", "T": token})
+    print(f"freshrss: release feed subscribed in '{FEED_CATEGORY}'")
+
+
 def register():
     repository = f"https://github.com/{OWNER}/{NAME}"
     register_wiki(repository)
     register_plane(repository, os.environ.get("NEWAPP_PR", ""))
+    register_feed()
     print("Left to do by hand: concept, visual identity and logo; About page text; implementation plan and cards.")
 
 

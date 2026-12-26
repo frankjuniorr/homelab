@@ -1,0 +1,28 @@
+id: alert-failures
+namespace: homelab.ops
+description: |
+  Notifies the phone, through a Home Assistant webhook, when any homelab flow fails. The webhook address is the
+  item "Home Assistant webhook" of the 1Password vault "Homelab | Kestra"; it can only trigger that notification.
+tasks:
+  - id: notify
+    type: io.kestra.plugin.scripts.shell.Commands
+    # only homelab flows: the trigger sees every failure and its `when` does not receive these variables
+    runIf: "{{ trigger.namespace | slice(0, 7) == 'homelab' }}"
+    taskRunner: { type: io.kestra.plugin.core.runner.Process }
+    env:
+      OP_SERVICE_ACCOUNT_TOKEN: "{{ secret('OP_TOKEN') }}"
+      FLOW: "{{ trigger.flowId }}"
+      NAMESPACE: "{{ trigger.namespace }}"
+      EXECUTION: "{{ trigger.executionId }}"
+    commands:
+      - |
+        set -e
+        url=$(op item get "Home Assistant webhook" --vault "Homelab | Kestra" --fields url --reveal)
+        link="https://kestra.frank.lab.io/ui/main/executions/$NAMESPACE/$FLOW/$EXECUTION/logs"
+        printf 'url = "%s"\n' "$url" | curl -sS --fail -m 30 -K - -H 'Content-Type: application/json' \
+          -d "{\"flow\":\"$FLOW\",\"message\":\"Uma execução falhou. Toque para ver o log.\",\"url\":\"$link\"}"
+        echo "phone notified about $NAMESPACE.$FLOW"
+triggers:
+  - id: any_homelab_failure
+    type: io.kestra.plugin.core.trigger.Flow
+    states: [FAILED, WARNING]
