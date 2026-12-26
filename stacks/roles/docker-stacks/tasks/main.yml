@@ -112,3 +112,7 @@
 - name: "Set up the public assets bucket of Garage"
   ansible.builtin.include_tasks: garage-assets.yml
   when: stack.name == 'garage' and stack_enabled
+
+- name: "Set up the backup of every Garage bucket"
+  ansible.builtin.include_tasks: garage-backup.yml
+  when: stack.name == 'garage'

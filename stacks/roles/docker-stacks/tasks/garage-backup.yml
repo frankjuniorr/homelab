@@ -1,0 +1,56 @@
+---
+# The mirror sidecar covers every bucket, including the ones created later (Garage Console, CLI). It reads with
+# its own key; an hourly host timer lists the buckets and grants that key read on each one.
+
+- name: "Look up the backup key of Garage"
+  ansible.builtin.command: "docker exec garage /garage key info {{ vault_garage_backup_access_key }}"
+  register: backup_key
+  changed_when: false
+  failed_when: false
+  no_log: true
+  when: stack_enabled
+
+- name: "Import the backup key into Garage"
+  ansible.builtin.command: >-
+    docker exec garage /garage key import --yes -n homelab-backup
+    {{ vault_garage_backup_access_key }} {{ vault_garage_backup_secret_key }}
+  when: stack_enabled and backup_key.rc != 0
+  changed_when: true
+  no_log: true
+
+- name: "Install the bucket grant script"
+  ansible.builtin.template:
+    src: garage/backup-grant.py.j2
+    dest: /usr/local/sbin/garage-backup-grant
+    owner: root
+    group: root
+    mode: "0700"
+
+- name: "Install the bucket grant units"
+  ansible.builtin.template:
+    src: "garage/{{ item }}.j2"
+    dest: "/etc/systemd/system/{{ item }}"
+    mode: "0644"
+  loop: [garage-backup-grant.service, garage-backup-grant.timer]
+  register: grant_units
+
+- name: "Grant the backup key read on every bucket now"
+  ansible.builtin.systemd_service:
+    name: garage-backup-grant.service
+    state: started
+    daemon_reload: "{{ grant_units.changed }}"
+  when: stack_enabled
+  changed_when: false
+
+- name: "Run the bucket grant every hour"
+  ansible.builtin.systemd_service:
+    name: garage-backup-grant.timer
+    enabled: "{{ stack_enabled }}"
+    state: "{{ 'started' if stack_enabled else 'stopped' }}"
+
+# Earlier versions mirrored with the CALM key, which therefore could read the public bucket.
+- name: "Remove the CALM key from the public bucket"
+  ansible.builtin.command: "docker exec garage /garage bucket deny --read {{ garage_assets_bucket }} --key {{ vault_garage_calm_access_key }}"
+  when: stack_enabled
+  changed_when: false
+  no_log: true
