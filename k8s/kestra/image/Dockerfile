@@ -1,5 +1,5 @@
 # Kestra LTS (slim) plus what the homelab flows call: kubectl, kubeseal, psql and the 1Password CLI.
-FROM kestra/kestra:v2.0.17-slim
+FROM kestra/kestra:v2.1.2-slim
 
 USER root
 RUN set -eu \
