@@ -11,7 +11,8 @@
         fail_msg: "Required variable '{{ item }}' is missing or empty (add it with: just secrets-edit stacks)"
         quiet: true
       loop: [vault_acervo_ticktick_api_key, vault_acervo_openrouter_api_key, vault_garage_acervo_access_key,
-             vault_garage_acervo_secret_key, vault_garage_acervo_web_access_key, vault_garage_acervo_web_secret_key]
+             vault_garage_acervo_secret_key, vault_garage_acervo_web_access_key, vault_garage_acervo_web_secret_key,
+             vault_acervo_plane_api_key, vault_acervo_plane_api_url, vault_acervo_plane_workspace_slug, vault_acervo_github_read_token]
       no_log: true
 
     - name: "Read the registry token from 1Password"
@@ -32,6 +33,10 @@
             data:
               TICKTICK_API_KEY: "{{ vault_acervo_ticktick_api_key }}"
               OPENROUTER_API_KEY: "{{ vault_acervo_openrouter_api_key }}"
+              PLANE_API_KEY: "{{ vault_acervo_plane_api_key }}"
+              PLANE_API_URL: "{{ vault_acervo_plane_api_url }}"
+              PLANE_WORKSPACE_SLUG: "{{ vault_acervo_plane_workspace_slug }}"
+              GITHUB_READ_TOKEN: "{{ vault_acervo_github_read_token }}"
               ACERVO_REMOTE: "garage:acervo"
               RCLONE_CONFIG_GARAGE_TYPE: s3
               RCLONE_CONFIG_GARAGE_PROVIDER: Other

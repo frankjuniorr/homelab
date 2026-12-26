@@ -6,7 +6,8 @@ description: |
 inputs:
   - id: job
     type: SELECT
-    values: [publish, habits-monthly, habits-yearly, tasks-weekly, tasks-monthly]
+    values: [publish, habits-monthly, habits-yearly, tasks-weekly, tasks-monthly,
+             prancheta-weekly, prancheta-monthly, prancheta-yearly]
     defaults: publish
 # every job rebuilds and uploads the same site: never two at once
 concurrency:
@@ -55,3 +56,18 @@ triggers:
     cron: "0 9 1 1 *"
     timezone: America/Sao_Paulo
     inputs: {job: habits-yearly}
+  - id: prancheta-weekly
+    type: io.kestra.plugin.core.trigger.Schedule
+    cron: "30 5 * * 1"
+    timezone: America/Sao_Paulo
+    inputs: {job: prancheta-weekly}
+  - id: prancheta-monthly
+    type: io.kestra.plugin.core.trigger.Schedule
+    cron: "0 6 1 * *"
+    timezone: America/Sao_Paulo
+    inputs: {job: prancheta-monthly}
+  - id: prancheta-yearly
+    type: io.kestra.plugin.core.trigger.Schedule
+    cron: "30 6 1 1 *"
+    timezone: America/Sao_Paulo
+    inputs: {job: prancheta-yearly}
