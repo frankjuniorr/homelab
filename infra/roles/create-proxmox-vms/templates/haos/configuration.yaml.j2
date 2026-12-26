@@ -13,6 +13,40 @@ automation: !include automations.yaml
 script: !include scripts.yaml
 scene: !include scenes.yaml
 
+# Spotify album ids that CALM already matched to each record, asked on demand by the "play" script.
+rest_command:
+  calm_spotify_links:
+    url: "https://calm.{{ haos_homelab_domain }}/api/v1/spotify/links"
+    verify_ssl: false
+
+# CALM collection API (cluster, LAN only, no authentication), read-only sensors for the "Vinil" dashboard view.
+# verify_ssl is off because Home Assistant Core does not trust the homelab's internal CA.
+rest:
+  - resource: "https://calm.{{ haos_homelab_domain }}/api/v1/vinyl/stats"
+    verify_ssl: false
+    scan_interval: 3600
+    sensor:
+      - name: "CALM Vinil"
+        unique_id: calm_vinyl_stats
+        value_template: "{% raw %}{{ value_json.total }}{% endraw %}"
+        json_attributes: [spent, average, newest, most_expensive, breakdowns, by_store]
+  - resource: "https://calm.{{ haos_homelab_domain }}/api/v1/vinyl/items?sort=-purchase_date&per_page=5"
+    verify_ssl: false
+    scan_interval: 3600
+    sensor:
+      - name: "CALM Ultimos Discos"
+        unique_id: calm_vinyl_latest
+        value_template: "{% raw %}{{ value_json['items'] | count }}{% endraw %}"
+        json_attributes: [items]
+  - resource_template: "https://calm.{{ haos_homelab_domain }}/api/v1/vinyl/items?per_page=1&page={% raw %}{{ (now().toordinal() % (states('sensor.calm_vinil') | int(1))) + 1 }}{% endraw %}"
+    verify_ssl: false
+    scan_interval: 3600
+    sensor:
+      - name: "CALM Disco do Dia"
+        unique_id: calm_vinyl_of_the_day
+        value_template: "{% raw %}{{ value_json['items'][0]['data']['title'] }}{% endraw %}"
+        json_attributes: [items]
+
 # NOTE: since HA 2026.11 the `http:` block is migrated to .storage/http once and YAML is ignored afterwards
 # (and a leftover `http:` raises a repair issue). The reverse-proxy settings for Caddy are therefore
 # managed in 4d-haos-http-store.yml, not here.
