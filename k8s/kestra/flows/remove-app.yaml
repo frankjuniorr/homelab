@@ -53,6 +53,15 @@ tasks:
         git clone -q https://github.com/frankjuniorr/homelab.git code
         git -C code checkout -q __REVISION__
         python3 code/scripts/removeapp.py disable_pr
+  - id: waiting_for_you
+    type: io.kestra.plugin.core.log.Log
+    message: |
+      ⏸️  Esperando você aprovar a operação "{{ inputs.mode }}" no app "{{ inputs.name }}".
+      Pull request: {{ outputs.pull_request.vars.pull_request != '' ? outputs.pull_request.vars.pull_request : '(nenhum: o app já está desativado na main)' }}
+      
+      Confira o resumo na etapa preflight e clique em Resume para continuar.
+      {{ inputs.mode == 'delete' ? 'ATENÇÃO: ao continuar, os dados do app são APAGADOS.' : 'Os dados do app são mantidos.' }}
+      Para desistir: Kill nesta execução e feche o PR.
   - id: review
     type: io.kestra.plugin.core.flow.Pause
     description: Review the pull request (link in the logs of pull_request) and the preflight summary, then Resume. In delete mode the data is destroyed right after.
