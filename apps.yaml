@@ -1,2 +1,17 @@
 # Apps created from the new-app model. Source of truth of `just app-new | app-disable | app-purge`.
-apps: {}
+apps:
+  trial-app:
+    title: Trial App
+    description: App de teste dos flows.
+    image: ghcr.io/frankjuniorr/trial-app
+    version: 0.1.0
+    database: true
+    bucket: true
+    resources:
+      requests:
+        cpu: 20m
+        memory: 64Mi
+      limits:
+        cpu: 500m
+        memory: 256Mi
+    published: false
