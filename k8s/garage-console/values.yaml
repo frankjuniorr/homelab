@@ -6,7 +6,7 @@ image:
     repository: ghcr.io/frankjuniorr/garage-console-api
   web:
     repository: ghcr.io/frankjuniorr/garage-console-web
-  tag: "0.3.0"   # both images; bumped by the Garage Console release workflow
+  tag: "0.4.0"   # both images; bumped by the Garage Console release workflow
   pullPolicy: IfNotPresent
 
 # Changing a name also means updating `cluster_dns_names` (stacks.yml), the Homepage card and k8s/external.
