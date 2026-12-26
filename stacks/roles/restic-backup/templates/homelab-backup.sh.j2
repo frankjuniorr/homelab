@@ -13,6 +13,27 @@ fi
 
 ping_check /start
 status=0
+{% if backup_haos_enabled | bool %}
+
+# Home Assistant writes its own backups on terra: copy them here (read-only mount) so restic takes them.
+# The copy mirrors what HA keeps; a failed copy leaves the previous one in place.
+fetch_haos() {
+  local dir={{ docker_stacks_dir }}/homeassistant/backup mnt=/run/homelab-backup/haos result=0
+  mkdir -p "$mnt" "$dir"
+  chmod 700 "$dir"
+  mount -t cifs "//{{ haos_ip }}/backup" "$mnt" -o ro,vers=3.0,credentials=/etc/homelab-backup/haos-smb || return 1
+  rm -rf "$dir.new"
+  if mkdir -m 700 "$dir.new" && cp --preserve=timestamps "$mnt"/*.tar "$dir.new"/; then
+    rm -rf "$dir" && mv "$dir.new" "$dir"
+  else
+    rm -rf "$dir.new"
+    result=1
+  fi
+  umount "$mnt"
+  return "$result"
+}
+fetch_haos || { echo "cannot copy the Home Assistant backups"; status=1; }
+{% endif %}
 
 restic-homelab unlock
 restic-homelab backup --retry-lock 10m --tag netuno --exclude-file /etc/homelab-backup/excludes {{ docker_stacks_dir }} || status=1
@@ -22,7 +43,7 @@ if [[ $(date +%u) == 7 ]]; then
   restic-homelab check --retry-lock 10m || status=1
 fi
 
-# The backup is only as fresh as the dumps and the mirror it copies (both run at 02:30)
+# The backup is only as fresh as what it copies: dumps, mirror and Home Assistant backup all run at 02:30
 fresh() { [[ -n $(find "$1" -maxdepth 1 -name "$2" -mmin -1560 2>/dev/null) ]] || { echo "stale or missing: $1/$2"; status=1; }; }
 {% if postgres_enabled | bool %}
 # the listed databases plus whatever else exists on the server (created by the `provisioner` role)
@@ -33,6 +54,9 @@ done
 {% endif %}
 {% if garage_enabled | bool %}
 fresh {{ docker_stacks_dir }}/garage/backup last-success
+{% endif %}
+{% if backup_haos_enabled | bool %}
+fresh {{ docker_stacks_dir }}/homeassistant/backup "automatic_backup_*.tar"
 {% endif %}
 
 if (( status == 0 )); then

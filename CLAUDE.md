@@ -16,7 +16,7 @@ Proxmox VMs   docker-compose on netuno
 | Directory | Role | Details |
 |---|---|---|
 | `infra/` | Proxmox layer: cloud-init template, VMs `netuno` (Docker host) and `terra` (Home Assistant OS, incl. its apps), daily `vzdump`, Docker install, local SSH/`/etc/hosts`, local Samba mount of HA | `infra/CLAUDE.md` |
-| `stacks/` | Workload layer: compose stacks on `netuno` — AdGuard, Tailscale, Duplicati, Glances (monitor), PostgreSQL (central database for the cluster apps), Garage (S3 object storage for the cluster apps), CALM (disabled, moved to the cluster), Caddy (disabled, replaced by the cluster gateway); plus the offsite restic backup (systemd timer, not a stack) | `stacks/CLAUDE.md` |
+| `stacks/` | Workload layer: compose stacks on `netuno` — AdGuard, Tailscale, Duplicati, Glances (monitor), PostgreSQL (central database for the cluster apps), Garage (S3 object storage for the cluster apps), CALM (disabled, moved to the cluster), Caddy (disabled, replaced by the cluster gateway); plus the offsite restic backup (systemd timer, not a stack; also carries the Home Assistant native backup) | `stacks/CLAUDE.md` |
 | `k8s/` | GitOps: `bootstrap/root.yaml` (app of apps), `apps/` (one Argo CD Application per component), `argocd/` (Argo CD itself). Argo CD reads `main` from GitHub. Secrets only as SealedSecret — plain `Secret` manifests are blocked by the guard. | |
 | `cloud/` | GCP with Terraform: offsite backup buckets, service accounts, budget and storage alerts. Applied by hand with `just cloud-plan` / `cloud-apply`. | `cloud/CLAUDE.md` |
 | `shared/` | Single inventory `hosts.yaml` (Ansible-Vault encrypted) + `hosts.sample.yaml` + the `beautiful_output` callback plugin | below |
