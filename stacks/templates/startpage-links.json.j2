@@ -24,6 +24,6 @@
 {% set k = known.get(l.name, ['', l.description | default('')]) %}
 {% set _ = links.append({'id': 'vps' ~ loop.index, 'group': 'Nuvem' if l.name == 'OpenRouter' else 'VPS',
                          'name': 'Acervo' if l.name == 'Acervo de estáticos' else l.name, 'desc': k[1], 'url': l.href,
-                         'icon': k[0], 'source': '', 'monitor': l.monitor | default(true)}) %}
+                         'icon': k[0], 'source': 'freshrss' if l.name == 'FreshRSS' else '', 'monitor': l.monitor | default(true)}) %}
 {% endfor %}
 {{ links | to_json }}

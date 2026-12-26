@@ -6,7 +6,7 @@ image:
     repository: ghcr.io/frankjuniorr/startpage-api
   web:
     repository: ghcr.io/frankjuniorr/startpage-web
-  tag: "0.1.0"   # both images; bumped by the Startpage release workflow
+  tag: "0.1.1"   # both images; bumped by the Startpage release workflow
   pullPolicy: IfNotPresent
 
 hostname: home.frank.lab.io
