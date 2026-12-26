@@ -137,12 +137,13 @@ docker_stacks:
     enabled: "{{ postgres_enabled }}"
     data_dirs: [data, conf, backup]
     data_owner: "999"   # postgres uid in the image (server and maint container)
-    required_vars: [vault_postgres_superuser_password, vault_postgres_atuin_password, vault_postgres_calm_password, vault_postgres_wikijs_password]
+    required_vars: [vault_postgres_superuser_password, vault_postgres_atuin_password, vault_postgres_calm_password, vault_postgres_wikijs_password, vault_postgres_provisioner_password]
     env:
       POSTGRES_PASSWORD: "{{ vault_postgres_superuser_password }}"
       ATUIN_DB_PASSWORD: "{{ vault_postgres_atuin_password }}"
       CALM_DB_PASSWORD: "{{ vault_postgres_calm_password }}"
       WIKIJS_DB_PASSWORD: "{{ vault_postgres_wikijs_password }}"
+      PROVISIONER_DB_PASSWORD: "{{ vault_postgres_provisioner_password }}"
     managed_templates:
       - { src: pg_hba.conf.j2, dest: conf/pg_hba.conf }
   - name: garage
