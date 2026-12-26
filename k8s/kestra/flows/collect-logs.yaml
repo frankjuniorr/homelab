@@ -1,0 +1,28 @@
+id: collect-logs
+namespace: homelab.ops
+description: Downloads the logs of every pod of an app. Pick the app (its namespace) and the period.
+inputs:
+  - id: app
+    type: STRING
+    description: Namespace of the app, for example wikijs
+    validator: ^[a-z][a-z0-9-]{1,40}$
+  - id: since
+    type: SELECT
+    values: [15m, 1h, 6h, 24h, 72h]
+    defaults: 1h
+tasks:
+  - id: logs
+    type: io.kestra.plugin.scripts.shell.Commands
+    taskRunner: { type: io.kestra.plugin.core.runner.Process }
+    env:
+      APP: "{{ inputs.app }}"
+      SINCE: "{{ inputs.since }}"
+    outputFiles: ["*.log"]
+    commands:
+      - |
+        pods=$(kubectl get pods -n "$APP" -o jsonpath='{.items[*].metadata.name}')
+        [ -n "$pods" ] || { echo "no pods in $APP"; exit 1; }
+        for pod in $pods; do
+          kubectl logs -n "$APP" "$pod" --all-containers --prefix --timestamps --since="$SINCE" > "$pod.log"
+          echo "$pod: $(wc -l < "$pod.log") lines"
+        done

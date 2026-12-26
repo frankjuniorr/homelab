@@ -3,7 +3,13 @@ FROM kestra/kestra:v2.0.17-slim
 
 USER root
 RUN set -eu \
- && apt-get update && apt-get install -y --no-install-recommends ca-certificates curl unzip postgresql-client \
+ && apt-get update && apt-get install -y --no-install-recommends ca-certificates curl unzip \
+ # the client must not be older than the server (postgres_image_version): pg_dump refuses a newer one
+ && install -d /usr/share/postgresql-common/pgdg \
+ && curl -fsSLo /usr/share/postgresql-common/pgdg/apt.postgresql.org.asc https://www.postgresql.org/media/keys/ACCC4CF8.asc \
+ && . /etc/os-release \
+ && echo "deb [signed-by=/usr/share/postgresql-common/pgdg/apt.postgresql.org.asc] https://apt.postgresql.org/pub/repos/apt $VERSION_CODENAME-pgdg main" > /etc/apt/sources.list.d/pgdg.list \
+ && apt-get update && apt-get install -y --no-install-recommends postgresql-client-18 \
  && cd /tmp \
  && curl -fsSLO https://dl.k8s.io/release/v1.37.4/bin/linux/amd64/kubectl \
  && echo "$(curl -fsSL https://dl.k8s.io/release/v1.37.4/bin/linux/amd64/kubectl.sha256)  kubectl" | sha256sum -c \

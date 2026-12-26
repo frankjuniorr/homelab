@@ -1,0 +1,30 @@
+id: health-check
+namespace: homelab.ops
+description: Deployments not ready, certificates close to expiry and apps not answering. Fails when it finds any.
+triggers:
+  - id: every-30-minutes
+    type: io.kestra.plugin.core.trigger.Schedule
+    cron: "*/30 * * * *"
+tasks:
+  - id: check
+    type: io.kestra.plugin.scripts.shell.Commands
+    taskRunner: { type: io.kestra.plugin.core.runner.Process }
+    commands:
+      - |
+        problems=0
+        report() { echo "PROBLEM: $1"; problems=$((problems+1)); }
+        while read -r ns name want ready; do
+          [ "${ready:-0}" = "$want" ] || report "$ns/$name has ${ready:-0} of $want replicas ready"
+        done <<< "$(kubectl get deployments -A -o jsonpath='{range .items[*]}{.metadata.namespace}{" "}{.metadata.name}{" "}{.spec.replicas}{" "}{.status.readyReplicas}{"\n"}{end}')"
+        limit=$(date -u -d '+21 days' +%Y-%m-%dT%H:%M:%SZ)
+        while read -r ns name until; do
+          [ -z "$name" ] && continue
+          [[ "$until" > "$limit" ]] || report "certificate $ns/$name expires $until"
+        done <<< "$(kubectl get certificates -A -o jsonpath='{range .items[*]}{.metadata.namespace}{" "}{.metadata.name}{" "}{.status.notAfter}{"\n"}{end}')"
+        for host in $(kubectl get httproutes -A -o jsonpath='{range .items[*]}{.spec.hostnames[*]}{"\n"}{end}' | tr ' ' '\n' | sort -u); do
+          # availability only (no credentials sent): the internal CA is not in the image
+          code=$(curl -sk -o /dev/null -m 15 -w '%{http_code}' "https://$host/")
+          case "$code" in 000|5*) report "https://$host answered $code" ;; esac
+        done
+        echo "$problems problem(s)"
+        [ "$problems" = 0 ]
