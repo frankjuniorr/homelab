@@ -296,6 +296,46 @@ def s3(item, name, *args):
     return r.stdout
 
 
+# --- final dumps of purged apps ----------------------------------------------------------------------------------
+ARCHIVE = "purged-apps"
+ARCHIVE_DAYS = 90
+# README.txt stays for good: the nightly mirror never empties from an empty bucket, so expired dumps would stay there
+LIFECYCLE = (f'<LifecycleConfiguration><Rule><ID>expire-dumps</ID><Status>Enabled</Status>'
+             f'<Filter><Prefix>dumps/</Prefix></Filter><Expiration><Days>{ARCHIVE_DAYS}</Days></Expiration>'
+             f'</Rule></LifecycleConfiguration>')
+
+
+def s3_call(key, path, body=None, method="GET"):
+    """Signed S3 request from a cluster node; the credentials and the body go through stdin, never argv."""
+    script = ('umask 077; d=$(mktemp -d); IFS= read -r U; cat > "$d/body"; '
+              'printf \'user = "%s"\\naws-sigv4 = "aws:amz:garage:s3"\\n\' "$U" > "$d/cfg"; '
+              'if [ "$1" = PUT ]; then curl -sS --fail -K "$d/cfg" -X PUT --data-binary "@$d/body" '
+              '-H "Content-Type: application/octet-stream" "$2"; else curl -sS --fail -K "$d/cfg" -X "$1" "$2"; fi; '
+              'rc=$?; rm -rf "$d"; exit $rc')
+    user = f'{key["accessKeyId"]}:{key["secretAccessKey"]}'
+    return run(inside(["sh", "-c", script, "s3", method, f"http://{HOST}:3900/{path}"]),
+               stdin=user + "\n" + (body or "")).stdout
+
+
+def archive_dump(name, dump):
+    """Keeps the final dump of a purged app in Garage; Garage deletes it after ARCHIVE_DAYS."""
+    bucket = garage(f"/v2/GetBucketInfo?globalAlias={ARCHIVE}", missing_ok=True) \
+        or garage("/v2/CreateBucket", {"globalAlias": ARCHIVE})
+    key = garage("/v2/CreateKey", {"name": "app-purge"})   # lives only for this upload
+    try:
+        garage("/v2/AllowBucketKey", {"bucketId": bucket["id"], "accessKeyId": key["accessKeyId"],
+                                      "permissions": {"read": True, "write": True, "owner": True}})
+        s3_call(key, f"{ARCHIVE}?lifecycle", LIFECYCLE, "PUT")
+        s3_call(key, f"{ARCHIVE}/README.txt", f"Final dumps of purged apps. dumps/ expires after {ARCHIVE_DAYS} days.\n", "PUT")
+        path = f"dumps/{name}-{datetime.datetime.now():%Y%m%d-%H%M%S}.sql"
+        s3_call(key, f"{ARCHIVE}/{path}", dump, "PUT")
+        if s3_call(key, f"{ARCHIVE}/{path}") != dump:
+            sys.exit("the archived dump does not match, nothing removed")
+    finally:
+        garage(f"/v2/DeleteKey?id={key['accessKeyId']}", {}, missing_ok=True)
+    print(f"garage: final dump kept in {ARCHIVE}/{path} for {ARCHIVE_DAYS} days")
+
+
 def empty_bucket(name, item):
     while True:
         xml = s3(item, name, f"http://{HOST}:3900/{name}?list-type=2")
@@ -331,6 +371,7 @@ def purge(args):
         out.touch(mode=0o600)
         out.write_text(dump)
         print(f"postgres: final dump in {out}")
+        archive_dump(name, dump)
         psql(f'SET ROLE "{name}";\nDROP DATABASE "{name}" WITH (FORCE);')
         psql(f'DROP ROLE "{name}";')
         print("postgres: database and role removed")
