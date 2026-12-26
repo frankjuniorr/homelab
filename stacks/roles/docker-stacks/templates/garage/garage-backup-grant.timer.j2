@@ -1,0 +1,11 @@
+# {{ ansible_managed }}
+[Unit]
+Description=Hourly bucket grant for the Garage backup
+
+[Timer]
+OnCalendar=hourly
+OnBootSec=2min
+Persistent=true
+
+[Install]
+WantedBy=timers.target

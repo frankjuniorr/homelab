@@ -1,0 +1,32 @@
+#!/usr/bin/env python3
+# {{ ansible_managed }}
+"""Give the backup key read on every Garage bucket and list the buckets for the mirror sidecar."""
+import json
+import os
+import subprocess
+
+GARAGE = ["docker", "exec", "garage", "/garage"]
+LIST = "{{ docker_stacks_root }}/garage/backup/buckets.txt"
+KEY = "{{ vault_garage_backup_access_key }}"
+PREFERRED = ["{{ garage_bucket }}", "{{ garage_assets_bucket }}"]
+
+
+def garage(*args):
+    return subprocess.run(GARAGE + list(args), check=True, capture_output=True, text=True).stdout
+
+
+names = []
+for bucket in json.loads(garage("json-api", "ListBuckets")):
+    aliases = sorted(bucket["globalAliases"])
+    if not aliases:
+        names.append("!" + bucket["id"])  # the sidecar reports it and fails the run
+        continue
+    garage("bucket", "allow", "--read", bucket["id"], "--key", KEY)
+    names.append(next((n for n in PREFERRED if n in aliases), aliases[0]))
+
+# Written only when everything above worked: a stale list makes the mirror fail, which alerts.
+with open(LIST + ".tmp", "w") as out:
+    out.write("".join(n + "\n" for n in sorted(names)))
+os.chmod(LIST + ".tmp", 0o644)
+os.replace(LIST + ".tmp", LIST)
+print(f"{len(names)} buckets")
