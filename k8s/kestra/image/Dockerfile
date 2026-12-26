@@ -15,6 +15,6 @@ RUN set -eu \
  && echo "1a4ee124f17d306bb280916be7cb51b0ff897944f776f2110d2d19b05b54824c  op.zip" | sha256sum -c \
  && unzip -q op.zip op -d /usr/local/bin \
  && apt-get purge -y unzip && apt-get clean && rm -rf /var/lib/apt/lists/* /tmp/*
-RUN /app/kestra plugins install io.kestra.plugin:plugin-script-shell:LATEST
+RUN /app/kestra plugins install io.kestra.plugin:plugin-script-shell:2.1.0
 ENV KUBESEAL_BIN=/usr/local/bin/kubeseal HOME=/home/kestra
 USER kestra
