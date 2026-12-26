@@ -117,8 +117,12 @@ app-disable name:
     python3 scripts/app.py disable {{name}}
 
 # Apaga os dados de um app já desativado (dump final e confirmação digitando o nome)
-app-purge name:
-    python3 scripts/app.py purge {{name}}
+app-purge +args:
+    python3 scripts/app.py purge {{args}}
+
+# Envia os flows de k8s/kestra/flows para o Kestra (cria ou atualiza)
+kestra-flows: secrets-encrypt
+    python3 scripts/kestra-flows.py
 
 # Instala/configura/inicia os apps do Home Assistant declarados em haos_addons (File editor, Samba, Terminal & SSH)
 deploy-ha-addons:

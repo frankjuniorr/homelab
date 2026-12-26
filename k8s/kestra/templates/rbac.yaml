@@ -1,4 +1,5 @@
-# The only cluster permission of the pod: asking the Sealed Secrets controller for its PUBLIC certificate.
+# The pod may ask the Sealed Secrets controller for its PUBLIC certificate and read (never change) what the
+# operations flows report: workloads, pod logs, routes and certificates. No access to Secrets.
 apiVersion: v1
 kind: ServiceAccount
 metadata:
@@ -24,6 +25,37 @@ roleRef:
   apiGroup: rbac.authorization.k8s.io
   kind: Role
   name: {{ .Release.Name }}-sealing-cert
+subjects:
+  - kind: ServiceAccount
+    name: {{ .Release.Name }}
+    namespace: {{ .Release.Namespace }}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: {{ .Release.Name }}-operations
+rules:
+  - apiGroups: [""]
+    resources: [namespaces, pods, pods/log]
+    verbs: [get, list]
+  - apiGroups: [apps]
+    resources: [deployments]
+    verbs: [get, list]
+  - apiGroups: [gateway.networking.k8s.io]
+    resources: [httproutes]
+    verbs: [get, list]
+  - apiGroups: [cert-manager.io]
+    resources: [certificates]
+    verbs: [get, list]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: {{ .Release.Name }}-operations
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: {{ .Release.Name }}-operations
 subjects:
   - kind: ServiceAccount
     name: {{ .Release.Name }}
