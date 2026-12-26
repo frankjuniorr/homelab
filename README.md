@@ -31,6 +31,7 @@ This monorepo replaces the former `homelab-iac` and `homelab-deploys` repositori
 | **Homepage** | Start page with shortcuts to the homelab, the router and the VPS services (runs on the Kubernetes cluster) |
 | **Duplicati** | Encrypted, versioned off-site backup of the stack data (Google Drive) |
 | **Wiki.js** | Documentation wiki of the homelab and its projects (on the Kubernetes cluster, Helm chart in `k8s/wikijs`, data in PostgreSQL) |
+| **Kestra** | Operations flows (create and remove apps, routines), Helm chart in `k8s/kestra`; no SSH and no vault password, secrets from 1Password |
 | **PostgreSQL** | Central database server for the apps on the Kubernetes cluster (only the nodes may connect; daily dumps) |
 | **Garage** | S3 object storage for the apps on the Kubernetes cluster (only the nodes may connect; daily bucket mirror) |
 | **Garage Console** | Web and terminal interfaces for Garage ([repo](https://github.com/frankjuniorr/garage-console)). On the Kubernetes cluster (Helm chart in `k8s/garage-console`), `https://garage.<domain>` |
@@ -77,7 +78,7 @@ homelab/
 just init-hosts        # copy shared/hosts.sample.yaml → shared/hosts.yaml and fill it in
 just secrets-keygen    # create the vault password (~/.config/homelab-iac/.vault_pass)
 just secrets-edit      # fill in / edit the encrypted inventory
-just secrets-edit stacks   # stack secrets (AdGuard hash, Tailscale auth key, Duplicati, PostgreSQL, Garage, Wiki.js admin, optional CALM tokens)
+just secrets-edit stacks   # stack secrets (AdGuard hash, Tailscale auth key, Duplicati, PostgreSQL, Garage, Wiki.js admin, Kestra admin, optional CALM tokens)
 just init              # hook, dependency check, Galaxy collections, local SSH + /etc/hosts
 just deploy            # infra → stacks
 ```
@@ -98,6 +99,7 @@ just deploy            # infra → stacks
 | `just k8s-atuin` | Seal the database connection of the Atuin running on the cluster. |
 | `just k8s-homepage` | Render and seal the secrets of the Homepage running on the cluster. |
 | `just k8s-wikijs` | Seal the database connection and the first admin account of Wiki.js. |
+| `just k8s-kestra` | Seal the Kestra database connection, first login and 1Password service account token. |
 | `just k8s-garage-console` | Seal the login and Garage connections of the Garage Console. |
 | `just k8s-calm` | Seal the database, object storage and integration secrets of the CALM running on the cluster. |
 | `just upload-asset <file> [name]` | Upload or replace a public image: `https://assets.<domain>/<name>` (Garage). |

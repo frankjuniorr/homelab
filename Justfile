@@ -100,6 +100,10 @@ k8s-garage-console: secrets-encrypt
 k8s-wikijs: secrets-encrypt
     cd stacks && {{ansible_cmd}} k8s-wikijs.yaml
 
+# Gera e sela a configuração do Kestra (Postgres, login e token do 1Password) em k8s/kestra/secrets.sealed.yaml
+k8s-kestra: secrets-encrypt
+    cd stacks && {{ansible_cmd}} k8s-kestra.yaml
+
 # Instala/configura/inicia os apps do Home Assistant declarados em haos_addons (File editor, Samba, Terminal & SSH)
 deploy-ha-addons:
     cd infra && {{ansible_cmd}} main.yaml --tags "haos-addons"
@@ -225,6 +229,7 @@ urls:
     printf "%-16s %s\n" "Argo CD"        "https://argocd.$domain"
     printf "%-16s %s\n" "CALM"           "https://calm.$domain"
     printf "%-16s %s\n" "Garage Console" "https://garage.$domain"
+    printf "%-16s %s\n" "Kestra"         "https://kestra.$domain"
     printf "%-16s %s\n" "Home Assistant" "https://ha.$domain"
 
 # TUI interativa para revisar/aprovar/mergear PRs (requer gum)

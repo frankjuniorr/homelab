@@ -1,0 +1,29 @@
+# Kestra on the cluster. No volume: flows, executions and settings live in the `kestra` database of the `postgres`
+# stack; execution files are in an emptyDir and are lost when the pod restarts.
+# It has no SSH access and no Ansible Vault password: flows read secrets from 1Password with a service account
+# limited to one vault. Connections and credentials are sealed in secrets.sealed.yaml (`just k8s-kestra`).
+
+image:
+  repository: ghcr.io/frankjuniorr/homelab-kestra   # built from k8s/kestra/image by .github/workflows/kestra-image.yml
+  tag: "2.0.17-1"   # <Kestra version>-<revision of the image>; keep in step with the workflow
+  pullPolicy: IfNotPresent
+
+hostname: kestra.frank.lab.io
+
+gateway:
+  name: homelab
+  namespace: gateway
+  sectionName: https
+
+secretName: kestra-env   # KESTRA_CONFIGURATION and SECRET_OP_TOKEN, from secrets.sealed.yaml
+
+timezone: America/Recife
+
+# Every flow runs inside this pod (Process runner), so these cover the server and all running jobs.
+resources:
+  requests:
+    cpu: 250m
+    memory: 768Mi
+  limits:
+    cpu: "2"
+    memory: 1536Mi

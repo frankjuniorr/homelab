@@ -54,6 +54,15 @@ Web and terminal interfaces for the Garage, from the [garage-console](https://gi
 - **Backup:** `garage-backup` mirrors only `calm` and `assets`. A bucket created through the console has no backup until it is added to the sidecar.
 - Version: `image.tag` in `values.yaml`, bumped by the release workflow of the app repo.
 
+## Kestra (on the cluster)
+
+Operations flows. Helm chart in `k8s/kestra/` (Argo CD app `k8s/apps/kestra.yaml`), `https://kestra.<domain>`, database `kestra` of the `postgres` stack, no volume (execution files are lost on restart).
+
+- Image built from `k8s/kestra/image/` by `.github/workflows/kestra-image.yml`; bump the tag in `values.yaml` together with the Dockerfile.
+- **No SSH and no vault password.** Flows use SQL (`provisioner` role), APIs and repo scripts; secrets come from 1Password through a service account limited to the vault "Homelab | Kestra" (`secret('OP_TOKEN')`).
+- All flows run inside the pod (Process runner): its limits cover them. Flows are updated by hand, never synced from `main`.
+- Secrets: `just k8s-kestra` (needs `op` signed in); commit the result. Login in 1Password ("Homelab | Local", item "Kestra - admin").
+
 ## CALM (on the cluster)
 
 Helm chart in `k8s/calm/` (Argo CD app `k8s/apps/calm.yaml`, namespace `calm`), `https://calm.<domain>` (rewritten in AdGuard to the cluster gateway). The data was migrated from the SQLite of the netuno stack with `calm-api copy-to-postgres` and `copy-to-s3`. Rolling back to netuno loses everything changed on the cluster since then (there is no PostgreSQL to SQLite copy).
@@ -83,7 +92,7 @@ Helm chart in `k8s/wikijs/` (Argo CD app `k8s/apps/wikijs.yaml`, namespace `wiki
 
 ## Vault keys (`stacks/group_vars/all/vault.yml`)
 
-`vault_adguard_admin_password` (reference copy), `vault_adguard_admin_password_hash` (bcrypt, used by AdGuard), `vault_tailscale_authkey`, `vault_duplicati_ui_password`, `vault_duplicati_settings_key`, `vault_homepage_vps_links` (list of `{name, href, icon}` shown in Homepage), optional `vault_calm_discogs_token` / `vault_calm_apify_token` / `vault_calm_spotify_client_id` / `vault_calm_spotify_client_secret` (CALM integrations; empty when absent), `vault_postgres_superuser_password` / `vault_postgres_atuin_password` / `vault_postgres_calm_password` / `vault_postgres_wikijs_password` / `vault_postgres_provisioner_password`, `vault_garage_rpc_secret` (64 hex) / `vault_garage_admin_token` / `vault_garage_console_password` / `vault_garage_console_session_secret` (32+ chars) / `vault_garage_calm_access_key` (`GK` + 24 hex) / `vault_garage_calm_secret_key` (64 hex). Edit with `just secrets-edit stacks`.
+`vault_adguard_admin_password` (reference copy), `vault_adguard_admin_password_hash` (bcrypt, used by AdGuard), `vault_tailscale_authkey`, `vault_duplicati_ui_password`, `vault_duplicati_settings_key`, `vault_homepage_vps_links` (list of `{name, href, icon}` shown in Homepage), optional `vault_calm_discogs_token` / `vault_calm_apify_token` / `vault_calm_spotify_client_id` / `vault_calm_spotify_client_secret` (CALM integrations; empty when absent), `vault_postgres_superuser_password` / `vault_postgres_atuin_password` / `vault_postgres_calm_password` / `vault_postgres_wikijs_password` / `vault_postgres_provisioner_password` / `vault_postgres_kestra_password` / `vault_kestra_admin_password`, `vault_garage_rpc_secret` (64 hex) / `vault_garage_admin_token` / `vault_garage_console_password` / `vault_garage_console_session_secret` (32+ chars) / `vault_garage_calm_access_key` (`GK` + 24 hex) / `vault_garage_calm_secret_key` (64 hex). Edit with `just secrets-edit stacks`.
 
 ## Offsite backup (restic)
 

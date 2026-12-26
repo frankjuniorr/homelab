@@ -1,0 +1,52 @@
+# Seals the configuration of Kestra (k8s/kestra/secrets.sealed.yaml): PostgreSQL connection, first login and the
+# token of the 1Password service account that sees only the vault "Homelab | Kestra". Run with `just k8s-kestra`
+# (needs `op` signed in); commit the result.
+- name: "Seal the Kestra secrets for the cluster"
+  hosts: localhost
+  gather_facts: false
+  tasks:
+    - name: "Assert that every required secret is defined and not empty"
+      ansible.builtin.assert:
+        that:
+          - lookup('ansible.builtin.vars', item, default='') | length > 0
+        fail_msg: "Required variable '{{ item }}' is missing or empty (add it with: just secrets-edit stacks)"
+        quiet: true
+      loop: [vault_postgres_kestra_password, vault_kestra_admin_password]
+      no_log: true
+
+    - name: "Read the service account token from 1Password"
+      ansible.builtin.command:
+        argv: [op, item, get, "Kestra - 1Password Service Account", --vault, "Homelab | Local", --fields, credential, --reveal]
+      register: op_token
+      changed_when: false
+      no_log: true
+
+    - name: "Seal and write the secrets"
+      ansible.builtin.include_tasks: tasks/seal-secrets.yml
+      vars:
+        kestra_configuration:
+          datasources:
+            postgres:
+              url: "jdbc:postgresql://{{ netuno_ip }}:{{ postgres_port }}/kestra"
+              driverClassName: org.postgresql.Driver
+              username: kestra
+              password: "{{ vault_postgres_kestra_password }}"
+          kestra:
+            url: "https://kestra.{{ homelab_domain }}/"
+            anonymous-usage-report: {enabled: false}
+            tutorialFlows: {enabled: false}
+            server:
+              basic-auth:
+                username: "admin@{{ homelab_domain }}"
+                password: "{{ vault_kestra_admin_password }}"
+            repository: {type: postgres}
+            queue: {type: postgres}
+            storage: {type: local, local: {base-path: /app/storage}}
+        seal_namespace: kestra
+        seal_recipe: k8s-kestra
+        seal_out_file: "{{ playbook_dir }}/../k8s/kestra/secrets.sealed.yaml"
+        seal_secrets:
+          - name: kestra-env
+            data:
+              KESTRA_CONFIGURATION: "{{ kestra_configuration | to_nice_yaml }}"
+              SECRET_OP_TOKEN: "{{ op_token.stdout | b64encode }}"   # flows read it with secret('OP_TOKEN')
