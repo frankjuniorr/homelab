@@ -38,8 +38,3 @@
 - name: "Grant the upload key read/write on the assets bucket"
   ansible.builtin.command: "docker exec garage /garage bucket allow --read --write {{ garage_assets_bucket }} --key {{ garage_assets_bucket }}"
   changed_when: false
-
-- name: "Let the mirror sidecar read the assets bucket"
-  ansible.builtin.command: "docker exec garage /garage bucket allow --read {{ garage_assets_bucket }} --key {{ vault_garage_calm_access_key }}"
-  changed_when: false
-  no_log: true

@@ -4,10 +4,11 @@
 #           access key and the bucket from the GARAGE_DEFAULT_* variables; it is safe to run on every start.
 #           Admin API on {{ garage_admin_port }} (token in .env), for the Garage Console on the cluster; same host rules.
 #           RPC: loopback inside the container.
-#   backup  daily at {{ garage_backup_time[:2] }}:{{ garage_backup_time[2:] }} mirrors the bucket into ./backup/{{ garage_bucket }}. Objects deleted or
-#           overwritten in the bucket are moved to ./backup/deleted/<date> and kept {{ garage_backup_keep_days }} days. It refuses to
-#           mirror an empty bucket over a non-empty mirror. Duplicati ships ./backup off-site (never data/ or meta/);
-#           `just doctor` alerts when ./backup/last-success is older than 26 h. Restore: see stacks/CLAUDE.md.
+#   backup  daily at {{ garage_backup_time[:2] }}:{{ garage_backup_time[2:] }} mirrors every bucket into ./backup/<bucket>. Objects deleted or
+#           overwritten are moved to ./backup/deleted/<date> and kept {{ garage_backup_keep_days }} days. An empty bucket never empties
+#           its mirror. The host timer garage-backup-grant lists the buckets and gives the backup key read on them.
+#           restic ships ./backup off-site (never data/ or meta/); `just doctor` alerts when ./backup/last-success
+#           is older than 26 h. Restore: see stacks/CLAUDE.md.
 services:
   garage:
     image: dxflrs/garage:{{ garage_image_version }}
@@ -57,31 +58,47 @@ services:
         set -u
         umask 077
         trap 'exit 0' TERM   # stop at once instead of waiting for the sleep
-        src=garage:{{ garage_bucket }}
-        mirror=/backup/{{ garage_bucket }}
+        list=/backup/buckets.txt   # every bucket, rewritten hourly on the host by garage-backup-grant
         stamp=/backup/last-success
 
-        backup() {
-          today=$$1
-          mkdir -p "$$mirror" /backup/deleted
-          objects=$$(rclone lsf -R --files-only "$$src") || return 1
-          # A reinstalled or wiped Garage has an empty bucket: syncing it would empty the mirror too.
-          if [ -z "$$objects" ] && [ -n "$$(find "$$mirror" -type f | head -n 1)" ]; then
+        mirror_bucket() {
+          bucket=$$1
+          case "$$bucket" in
+            deleted|last-success|buckets.txt|!*) echo "cannot mirror bucket $$bucket (reserved name, or no global alias)" >&2; return 1 ;;
+          esac
+          objects=$$(rclone lsf -R --files-only "garage:$$bucket") || return 1
+          # A reinstalled or wiped Garage has empty buckets: syncing them would empty the mirror too.
+          if [ -z "$$objects" ] && [ -n "$$(find "/backup/$$bucket" -type f 2>/dev/null | head -n 1)" ]; then
+            [ "$$bucket" != {{ garage_bucket }} ] && return 0   # the mirror is kept as it is
             echo "bucket is empty but the mirror is not: restore first (stacks/CLAUDE.md)" >&2
             return 1
           fi
-          rclone sync "$$src" "$$mirror" --backup-dir "/backup/deleted/$$today" || return 1
+          old="/backup/deleted/$$2"
+          [ "$$bucket" = {{ garage_bucket }} ] || old="$$old/_$$bucket"
+          rclone sync "garage:$$bucket" "/backup/$$bucket" --backup-dir "$$old"
+        }
+
+        backup() {
+          today=$$1
+          mkdir -p /backup/deleted
+          if [ ! -s "$$list" ] || [ $$(( $$(date +%s) - $$(date -r "$$list" +%s) )) -gt 10800 ]; then
+            echo "bucket list missing or stale: check garage-backup-grant.timer on the host" >&2
+            return 1
+          fi
+          grep -qx {{ garage_bucket }} "$$list" || { echo "bucket {{ garage_bucket }} is gone: restore first" >&2; return 1; }
+          failed=0
+          count=0
+          for name in $$(cat "$$list"); do
+            count=$$(( count + 1 ))
+            mirror_bucket "$$name" "$$today" || { echo "mirror of $$name FAILED" >&2; failed=1; }
+          done
           cutoff=$$(date -d "@$$(( $$(date +%s) - {{ garage_backup_keep_days }} * 86400 ))" +%Y%m%d)
           for dir in /backup/deleted/*; do
             if [ -d "$$dir" ] && [ "$${dir##*/}" -lt "$$cutoff" ]; then rm -rf "$$dir"; fi
           done
-          # The public bucket too; an empty one is left alone, same reason as above.
-          assets=$$(rclone lsf -R --files-only garage:{{ garage_assets_bucket }}) || return 1
-          if [ -n "$$assets" ]; then
-            rclone sync garage:{{ garage_assets_bucket }} /backup/{{ garage_assets_bucket }} --backup-dir "/backup/deleted/$$today/_{{ garage_assets_bucket }}" || return 1
-          fi
+          [ "$$failed" = 0 ] || return 1
           date -Iseconds > "$$stamp"
-          echo "$$(date -Iseconds) mirror ok: $$(find "$$mirror" -type f | wc -l) objects"
+          echo "$$(date -Iseconds) mirror ok: $$count buckets"
         }
 
         while :; do
@@ -98,8 +115,8 @@ services:
       RCLONE_CONFIG_GARAGE_PROVIDER: Other
       RCLONE_CONFIG_GARAGE_ENDPOINT: http://garage:3900
       RCLONE_CONFIG_GARAGE_REGION: {{ garage_region }}
-      RCLONE_CONFIG_GARAGE_ACCESS_KEY_ID: ${GARAGE_DEFAULT_ACCESS_KEY}
-      RCLONE_CONFIG_GARAGE_SECRET_ACCESS_KEY: ${GARAGE_DEFAULT_SECRET_KEY}
+      RCLONE_CONFIG_GARAGE_ACCESS_KEY_ID: ${GARAGE_BACKUP_ACCESS_KEY}   # read-only, see tasks/garage-backup.yml
+      RCLONE_CONFIG_GARAGE_SECRET_ACCESS_KEY: ${GARAGE_BACKUP_SECRET_KEY}
       RCLONE_CONFIG_GARAGE_FORCE_PATH_STYLE: "true"
     volumes:
       - ./backup:/backup

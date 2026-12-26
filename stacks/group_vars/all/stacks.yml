@@ -151,12 +151,14 @@ docker_stacks:
     enabled: "{{ garage_enabled }}"
     data_dirs: [conf, meta, data, backup]
     data_owner: "{{ garage_uid }}"
-    required_vars: [vault_garage_rpc_secret, vault_garage_admin_token, vault_garage_calm_access_key, vault_garage_calm_secret_key]
+    required_vars: [vault_garage_rpc_secret, vault_garage_admin_token, vault_garage_calm_access_key, vault_garage_calm_secret_key, vault_garage_backup_access_key, vault_garage_backup_secret_key]
     env:
       GARAGE_RPC_SECRET: "{{ vault_garage_rpc_secret }}"
       GARAGE_ADMIN_TOKEN: "{{ vault_garage_admin_token }}"
       GARAGE_DEFAULT_ACCESS_KEY: "{{ vault_garage_calm_access_key }}"
       GARAGE_DEFAULT_SECRET_KEY: "{{ vault_garage_calm_secret_key }}"
+      GARAGE_BACKUP_ACCESS_KEY: "{{ vault_garage_backup_access_key }}"
+      GARAGE_BACKUP_SECRET_KEY: "{{ vault_garage_backup_secret_key }}"
     managed_templates:
       - { src: garage.toml.j2, dest: conf/garage.toml }
     firewall:   # published port reachable only from these addresses (role docker-stacks)

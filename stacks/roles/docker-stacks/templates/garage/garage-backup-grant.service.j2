@@ -1,0 +1,9 @@
+# {{ ansible_managed }}
+[Unit]
+Description=Let the Garage backup key read every bucket
+After=docker.service
+Requires=docker.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/garage-backup-grant
