@@ -30,3 +30,6 @@ haos_addons:
 
 # HA 2026.11+ serves the UI on :80 (keep in step with haos_ui_port in the stacks layer)
 haos_http_port: 80
+
+# Internal domain used by the managed configuration.yaml (keep in step with stacks `homelab_domain`).
+haos_homelab_domain: frank.lab.io
