@@ -71,7 +71,7 @@ Operations flows. Helm chart in `k8s/kestra/` (Argo CD app `k8s/apps/kestra.yaml
 
 - Image built from `k8s/kestra/image/` by `.github/workflows/kestra-image.yml`; bump the tag in `values.yaml` together with the Dockerfile.
 - **No SSH and no vault password.** Flows use SQL (`provisioner` role), APIs and repo scripts; secrets come from 1Password through a service account limited to the vault "Homelab | Kestra" (`secret('OP_TOKEN')`).
-- All flows run inside the pod (Process runner): its limits cover them. Flows live in `k8s/kestra/flows/` and are uploaded with `just kestra-flows`, never synced from `main`. `homelab.ops`: `collect-logs` (on demand) and `health-check` (every 30 min; fails on a deployment not ready, a certificate near expiry or an app not answering).
+- All flows run inside the pod (Process runner): its limits cover them. Flows live in `k8s/kestra/flows/` and are uploaded with `just kestra-flows`, never synced from `main`. `homelab.apps`: `create-app` (prepares an app from a template, no release), `release-app` (tag, image, publish) and `remove-app` (disable or delete, undoing wiki pages and Plane project); each pauses before merging. `homelab.ops`: `collect-logs` (on demand) and `health-check` (every 30 min; fails on a deployment not ready, a certificate near expiry or an app not answering).
 - Secrets: `just k8s-kestra` (needs `op` signed in); commit the result. Login in 1Password ("Homelab | Local", item "Kestra - admin").
 
 ## CALM (on the cluster)
