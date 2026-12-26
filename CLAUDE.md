@@ -50,6 +50,7 @@ just k8s-calm          # seal the CALM connections (PostgreSQL, Garage, optional
 just app-new <name>    # create/reapply an app of apps.yaml (chart, database, bucket, secrets; needs `op` and the cluster)
 just app-disable <name> # take it off the cluster keeping its data; `just app-purge <name>` destroys the data
 just k8s-kestra        # seal the Kestra connection, login and 1Password token (needs `op` signed in)
+just kestra-flows      # upload the flows of k8s/kestra/flows to Kestra (never synced from main)
 just k8s-garage-console # seal the Garage Console login and Garage connections (only when they change)
 just k8s-startpage     # seal the Startpage database connection and initial links
 just k8s-ca            # create/renew the cluster's intermediate CA (SealedSecret); valid 3 years
