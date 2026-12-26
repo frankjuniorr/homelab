@@ -1,0 +1,95 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ .Release.Name }}
+  labels:
+    app.kubernetes.io/name: {{ .Chart.Name }}
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate   # one instance: executor, scheduler and worker in the same process
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: {{ .Chart.Name }}
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: {{ .Chart.Name }}
+      annotations:
+        checksum/secrets: {{ .Files.Get "secrets.sealed.yaml" | sha256sum }}   # new secrets roll the pod
+    spec:
+      serviceAccountName: {{ .Release.Name }}
+      enableServiceLinks: false   # a Service named "kestra" would inject KESTRA_* variables
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        fsGroup: 1000
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: kestra
+          image: "{{ .Values.image.repository }}:{{ .Values.image.tag }}"
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          args: [server, standalone]
+          ports:
+            - name: http
+              containerPort: 8080
+            - name: management
+              containerPort: 8081
+          env:
+            - name: TZ
+              value: {{ .Values.timezone }}
+          envFrom:
+            - secretRef:
+                name: {{ .Values.secretName }}
+          volumeMounts:
+            - name: confs
+              mountPath: /app/confs   # the entrypoint writes KESTRA_CONFIGURATION here
+            - name: storage
+              mountPath: /app/storage
+            - name: tmp
+              mountPath: /tmp
+            - name: home
+              mountPath: /home/kestra
+          startupProbe:   # first start runs the migrations
+            tcpSocket:
+              port: http
+            periodSeconds: 5
+            failureThreshold: 60
+          readinessProbe:   # the API answers before the workers are up; health covers them
+            httpGet:
+              path: /health
+              port: management
+          livenessProbe:
+            tcpSocket:
+              port: http
+            periodSeconds: 20
+          resources:
+            {{- toYaml .Values.resources | nindent 12 }}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+      volumes:
+        - name: confs
+          emptyDir: {}
+        - name: storage
+          emptyDir: {}
+        - name: tmp
+          emptyDir: {}
+        - name: home
+          emptyDir: {}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ .Release.Name }}
+spec:
+  selector:
+    app.kubernetes.io/name: {{ .Chart.Name }}
+  ports:
+    - name: http
+      port: 8080
+      targetPort: http

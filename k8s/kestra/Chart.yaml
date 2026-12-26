@@ -1,0 +1,5 @@
+apiVersion: v2
+name: kestra
+description: Kestra — operations flows of the homelab (create and remove apps, routines). Database on netuno.
+type: application
+version: 0.1.0   # chart version; the image tag is `image.tag` in values.yaml

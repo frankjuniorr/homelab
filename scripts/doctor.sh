@@ -194,9 +194,11 @@ else
 fi
 if flag_enabled postgres; then
   if $DOCKER_OK; then
-    # every app database plus the roles file must have a recent dump
-    for item in $(awk -F'[][]' '/^postgres_app_databases:/ {gsub(/,/," ",$2); print $2}' "$FLAGS_FILE") globals; do
-      newest=$(ssh -q netuno "sudo -n find /opt/stacks/postgres/backup -maxdepth 1 -name '${item}-*' ! -name '*.tmp' -printf '%T@ %f\n' 2>/dev/null | sort -n | tail -1")
+    # every database (listed, or created on the server by `provisioner`) plus the roles file needs a recent dump
+    listed=$(awk -F'[][]' '/^postgres_app_databases:/ {gsub(/,/," ",$2); print $2}' "$FLAGS_FILE")
+    live=$(ssh -q netuno "sudo -n docker exec postgres psql -U postgres -Atc \"SELECT datname FROM pg_database WHERE NOT datistemplate AND datname <> 'postgres'\"" 2>/dev/null)
+    for item in $(printf '%s\n' $listed $live | sort -u) globals; do
+      newest=$(ssh -q netuno "sudo -n find /opt/stacks/postgres/backup -maxdepth 1 -name '${item}-[0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9].*' ! -name '*.tmp' -printf '%T@ %f\n' 2>/dev/null | sort -n | tail -1")
       if [[ -z "$newest" ]]; then
         dump_state="🔴 no dump found (check: docker logs postgres-maint)"
       else

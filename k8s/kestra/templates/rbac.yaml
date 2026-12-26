@@ -1,0 +1,30 @@
+# The only cluster permission of the pod: asking the Sealed Secrets controller for its PUBLIC certificate.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: {{ .Release.Name }}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: {{ .Release.Name }}-sealing-cert
+  namespace: kube-system
+rules:
+  - apiGroups: [""]
+    resources: [services/proxy]
+    resourceNames: ["http:sealed-secrets-controller:http"]
+    verbs: [get]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: {{ .Release.Name }}-sealing-cert
+  namespace: kube-system
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: {{ .Release.Name }}-sealing-cert
+subjects:
+  - kind: ServiceAccount
+    name: {{ .Release.Name }}
+    namespace: {{ .Release.Namespace }}

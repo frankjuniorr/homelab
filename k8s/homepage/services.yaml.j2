@@ -135,6 +135,15 @@
         showStats: true
         podSelector: app.kubernetes.io/name=garage-console
         siteMonitor: https://garage.{{ homelab_domain }}/healthz
+    - Kestra:
+        href: https://kestra.{{ homelab_domain }}
+        description: Operations flows
+        icon: mdi-sitemap
+        namespace: kestra
+        app: kestra
+        showStats: true
+        podSelector: app.kubernetes.io/name=kestra
+        siteMonitor: https://kestra.{{ homelab_domain }}
     - Wiki.js:
         href: https://wiki.{{ homelab_domain }}
         description: Homelab documentation

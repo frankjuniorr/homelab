@@ -7,9 +7,12 @@ local   all       all                        trust
 # the stack's own compose network (postgres-maint: provisioning and dumps)
 host    all       all       samenet          scram-sha-256
 
-# Kubernetes nodes (pod traffic leaving the cluster is masqueraded to the node IP): each app only its own database
-{% for db in postgres_app_databases %}
+# Kubernetes nodes (pod traffic leaving the cluster is masqueraded to the node IP).
+# The first matching line wins: the superuser is rejected first, because `sameuser` would otherwise let it in.
 {% for node in groups['k8s_hosts'] %}
-host    {{ '%-9s' | format(db) }} {{ '%-9s' | format(db) }} {{ hostvars[node].ansible_host }}/32  scram-sha-256   # {{ node }}
-{% endfor %}
+host    all       postgres     {{ hostvars[node].ansible_host }}/32  reject          # {{ node }}
+# creates roles and databases for new apps (not a superuser), only from the maintenance database
+host    postgres  provisioner  {{ hostvars[node].ansible_host }}/32  scram-sha-256
+# every app: only the database with its own name
+host    sameuser  all          {{ hostvars[node].ansible_host }}/32  scram-sha-256
 {% endfor %}
