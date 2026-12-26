@@ -17,6 +17,7 @@ tasks:
   - id: prune
     type: io.kestra.plugin.scripts.shell.Commands
     taskRunner: { type: io.kestra.plugin.core.runner.Process }
+    interpreter: [/bin/bash, -c]
     timeout: PT1H
     env:
       OP_SERVICE_ACCOUNT_TOKEN: "{{ secret('OP_TOKEN') }}"

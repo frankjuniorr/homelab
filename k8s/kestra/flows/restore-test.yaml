@@ -1,0 +1,115 @@
+id: restore-test
+namespace: homelab.ops
+description: |
+  Monthly restore test of the restic repositories: restores part of the latest snapshot of each one to a temporary
+  folder and checks that it can be read (PostgreSQL dumps, the Home Assistant backup, SQLite databases). Also fails
+  when the latest snapshot is too old. No key or password file of a backed up machine is restored. Uses the item
+  "Restic prune" of the 1Password vault "Homelab | Kestra".
+triggers:
+  - id: first-day-of-month
+    type: io.kestra.plugin.core.trigger.Schedule
+    cron: "0 10 1 * *"
+    timezone: America/Recife
+tasks:
+  - id: restore
+    type: io.kestra.plugin.scripts.shell.Commands
+    taskRunner: { type: io.kestra.plugin.core.runner.Process }
+    interpreter: [/bin/bash, -c]
+    timeout: PT1H
+    env:
+      OP_SERVICE_ACCOUNT_TOKEN: "{{ secret('OP_TOKEN') }}"
+    commands:
+      - |
+        python3 - <<'PY'
+        import datetime, json, os, re, sqlite3, subprocess, sys, tarfile, tempfile
+        from pathlib import Path
+
+        def run(*cmd, env=None):
+            return subprocess.run(cmd, env=env, capture_output=True, text=True, check=True).stdout
+
+        item = json.loads(run("op", "item", "get", "Restic prune", "--vault", "Homelab | Kestra", "--format", "json"))
+        secret = {f["label"]: f.get("value") for f in item["fields"]}
+        failures = []
+
+        def pg_dump(path):   # reads the whole archive, not only its table of contents
+            run("pg_restore", "-f", os.devnull, str(path))
+
+        def sql(path):
+            assert "CREATE ROLE" in path.read_text(), "no roles in the dump"
+
+        def archive(path):
+            with tarfile.open(path) as tar:
+                assert any(m.name.endswith("homeassistant.tar.gz") for m in tar), "no Home Assistant data inside"
+
+        def sqlite(path):
+            db = sqlite3.connect(path)
+            try:
+                assert db.execute("PRAGMA integrity_check").fetchone()[0] == "ok", "integrity_check failed"
+            finally:
+                db.close()
+
+        def newest_per_name(files, pattern):
+            latest = {}
+            for f in sorted(files):
+                match = re.search(pattern, f)
+                if match:
+                    latest[match.group(1)] = f
+            return list(latest.values())
+
+        def homelab(files):
+            yield from ((f, pg_dump) for f in newest_per_name(files, r"/postgres/backup/(.+)-\d{8}\.dump$"))
+            yield from ((f, sql) for f in newest_per_name(files, r"/postgres/backup/(globals)-\d{8}\.sql$"))
+            yield from ((f, archive) for f in newest_per_name(files, r"/homeassistant/backup/(automatic_backup)_.*\.tar$"))
+
+        def local(files):
+            yield from ((f, sqlite) for f in files if re.search(r"/\.atuin/data/[^/]+\.db$", f))
+
+        def vps(files):
+            yield from ((f, sqlite) for f in files if re.search(r"/vps-backup/sqlite/[^/]+$", f) and not f.endswith(("-wal", "-shm")))
+
+        # repository: what to check, and how old (days) its latest snapshot may be
+        for origin, select, max_age in (("homelab", homelab, 2), ("local", local, 4), ("vps", vps, 2)):
+            print(f"== {origin}", flush=True)
+            try:
+                with tempfile.TemporaryDirectory() as tmp:
+                    key = Path(tmp) / "key.json"
+                    key.write_text(secret["key"])
+                    env = {**os.environ, "GOOGLE_APPLICATION_CREDENTIALS": str(key), "RESTIC_CACHE_DIR": f"{tmp}/cache",
+                           "RESTIC_REPOSITORY": f"gs:{secret[f'bucket_{origin}']}:/",
+                           "RESTIC_PASSWORD": secret[f"password_{origin}"]}
+                    lines = run("restic", "ls", "latest", "--json", "--retry-lock", "10m", env=env).splitlines()
+                    nodes = [json.loads(line) for line in lines]
+                    taken = next(n["time"] for n in nodes if n.get("struct_type") == "snapshot")
+                    age = datetime.datetime.now(datetime.timezone.utc) - datetime.datetime.fromisoformat(taken[:19] + "+00:00")
+                    offset = re.search(r"([+-])(\d\d):(\d\d)$", taken)
+                    if offset:
+                        sign = 1 if offset[1] == "+" else -1
+                        age += sign * datetime.timedelta(hours=int(offset[2]), minutes=int(offset[3]))
+                    if age.days >= max_age:
+                        failures.append(f"{origin}: latest snapshot is {age.days} days old")
+                    files = [n["path"] for n in nodes if n.get("type") == "file"]
+                    checks = list(select(files))
+                    if not checks:
+                        failures.append(f"{origin}: nothing to check was found in the latest snapshot")
+                        continue
+                    target = Path(tmp) / "restore"
+                    wanted = []
+                    for path, _ in checks:   # a SQLite database may need its write-ahead log
+                        wanted += [p for p in (path, path + "-wal") if p in files]
+                    args = [a for p in wanted for a in ("--include", p)]
+                    run("restic", "restore", "latest", "--target", str(target), "--retry-lock", "10m", *args, env=env)
+                    for path, check in checks:
+                        try:
+                            check(target / path.lstrip("/"))
+                            print(f"ok   {path}", flush=True)
+                        except Exception as error:
+                            detail = getattr(error, "stderr", None) or error
+                            failures.append(f"{origin}: {path}: {str(detail).strip()[:200]}")
+            except subprocess.CalledProcessError as error:
+                failures.append(f"{origin}: {Path(error.cmd[0]).name} failed: {error.stderr.strip()[:300]}")
+
+        for failure in failures:
+            print(f"FAIL {failure}")
+        print(f"{len(failures)} failure(s)")
+        sys.exit(1 if failures else 0)
+        PY
