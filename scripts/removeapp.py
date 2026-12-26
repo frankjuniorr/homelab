@@ -91,7 +91,7 @@ def check():
         # a delete that failed half way: the app already left apps.yaml, what create-app marked is still to be removed
         if MODE != "delete" or not (any(ours for _, _, ours in wiki_pages(newapp.wiki_key()))
                                     or plane_project(*newapp.plane()[:2])
-                                    or (DELETE_REPOSITORY and api(env, f"repos/{OWNER}/{NAME}", missing_ok=True))):
+                                    or (api(env, f"repos/{OWNER}/{NAME}", missing_ok=True) or {}).get("template_repository")):
             fail(f"{NAME} is not in apps.yaml: only apps created from it can be removed")
         print(f"{NAME} already left apps.yaml: finishing the removal of what is left")
         app = {}
@@ -99,7 +99,7 @@ def check():
         if CONFIRM != NAME:
             fail("to delete, type the app name in the confirmation field")
         data = [x for x, on in (("database", app.get("database")), ("bucket", app.get("bucket"))) if on]
-        print(f"DELETE will destroy: {', '.join(data) or 'no data'}; repository: {'yes' if DELETE_REPOSITORY else 'kept'}")
+        print(f"DELETE will destroy: {', '.join(data) or 'no data'}; the repository is asked at approval")
         for path, _, ours in wiki_pages(newapp.wiki_key()):
             print(f"wiki page {path}: {'will be deleted' if ours else 'kept (not made by create-app)'}")
         base, key, _ = newapp.plane()

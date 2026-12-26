@@ -18,10 +18,6 @@ inputs:
     type: STRING
     description: "Only for delete: type the app name again. The data cannot be brought back by this flow."
     required: false
-  - id: delete_repository
-    type: BOOL
-    description: "Only for delete: also delete the GitHub repository"
-    defaults: false
 tasks:
   - id: preflight
     type: io.kestra.plugin.scripts.shell.Commands
@@ -31,7 +27,6 @@ tasks:
       REMOVE_NAME: "{{ inputs.name }}"
       REMOVE_MODE: "{{ inputs.mode }}"
       REMOVE_CONFIRM: "{{ inputs.confirm ?? '' }}"
-      REMOVE_REPOSITORY: "{{ inputs.delete_repository }}"
     commands:
       - |
         set -e
@@ -46,7 +41,6 @@ tasks:
       REMOVE_NAME: "{{ inputs.name }}"
       REMOVE_MODE: "{{ inputs.mode }}"
       REMOVE_CONFIRM: "{{ inputs.confirm ?? '' }}"
-      REMOVE_REPOSITORY: "{{ inputs.delete_repository }}"
     commands:
       - |
         set -e
@@ -60,11 +54,23 @@ tasks:
       Pull request: {{ outputs.pull_request.vars.pull_request != '' ? outputs.pull_request.vars.pull_request : '(nenhum: o app já está desativado na main)' }}
       
       Confira o resumo na etapa preflight e clique em Resume para continuar.
+      {{ inputs.mode == 'delete' ? 'O Resume abre um diálogo que pergunta se o repositório no GitHub também deve ser apagado.' : '' }}
       {{ inputs.mode == 'delete' ? 'ATENÇÃO: ao continuar, os dados do app são APAGADOS.' : 'Os dados do app são mantidos.' }}
       Para desistir: Kill nesta execução e feche o PR.
   - id: review
     type: io.kestra.plugin.core.flow.Pause
-    description: Review the pull request (link in the logs of pull_request) and the preflight summary, then Resume. In delete mode the data is destroyed right after.
+    runIf: "{{ inputs.mode == 'disable' }}"
+    description: Review the pull request (link in the logs of pull_request), then Resume.
+  - id: review_delete
+    type: io.kestra.plugin.core.flow.Pause
+    runIf: "{{ inputs.mode == 'delete' }}"
+    description: Review the pull request and the preflight summary. Resume destroys the data of the app.
+    onResume:   # asked in the Resume dialog
+      - id: delete_repository
+        type: BOOL
+        displayName: Apagar também o repositório no GitHub?
+        description: Desligado, o repositório fica como está. Ligado, ele é apagado e não volta.
+        defaults: false
   - id: disable
     type: io.kestra.plugin.scripts.shell.Commands
     taskRunner: { type: io.kestra.plugin.core.runner.Process }
@@ -73,7 +79,6 @@ tasks:
       REMOVE_NAME: "{{ inputs.name }}"
       REMOVE_MODE: "{{ inputs.mode }}"
       REMOVE_CONFIRM: "{{ inputs.confirm ?? '' }}"
-      REMOVE_REPOSITORY: "{{ inputs.delete_repository }}"
       REMOVE_PR: "{{ outputs.pull_request.vars.pull_request }}"
     commands:
       - |
@@ -89,7 +94,6 @@ tasks:
       REMOVE_NAME: "{{ inputs.name }}"
       REMOVE_MODE: "{{ inputs.mode }}"
       REMOVE_CONFIRM: "{{ inputs.confirm ?? '' }}"
-      REMOVE_REPOSITORY: "{{ inputs.delete_repository }}"
     outputFiles: ["purged/*"]
     commands:
       - |
@@ -105,7 +109,6 @@ tasks:
       REMOVE_NAME: "{{ inputs.name }}"
       REMOVE_MODE: "{{ inputs.mode }}"
       REMOVE_CONFIRM: "{{ inputs.confirm ?? '' }}"
-      REMOVE_REPOSITORY: "{{ inputs.delete_repository }}"
     commands:
       - |
         set -e
@@ -120,7 +123,7 @@ tasks:
       REMOVE_NAME: "{{ inputs.name }}"
       REMOVE_MODE: "{{ inputs.mode }}"
       REMOVE_CONFIRM: "{{ inputs.confirm ?? '' }}"
-      REMOVE_REPOSITORY: "{{ inputs.delete_repository }}"
+      REMOVE_REPOSITORY: "{{ outputs.review_delete.onResume.delete_repository ?? false }}"
     commands:
       - |
         set -e
