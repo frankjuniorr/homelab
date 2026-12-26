@@ -43,6 +43,16 @@ def run(argv, stdin=None, check=True, cwd=None, env=None, show=False):
     return r
 
 
+def waiting(minute, message, link):
+    """Prints what a loop is waiting for: at the start and then once a minute (`minute` counts 15 s rounds)."""
+    if minute % 4 == 0:
+        print(f"⏳ {message}" + (f" ({minute // 4} min)" if minute else "") + f"\n   Acompanhe em: {link}", flush=True)
+
+
+def argocd(app):
+    return f"https://argocd.{DOMAIN}/applications/argocd/{app}"
+
+
 def out(**values):
     print("::" + json.dumps({"outputs": values}) + "::")
 
@@ -152,13 +162,15 @@ def release():
         sha = api(env, f"repos/{full}/git/ref/heads/main")["object"]["sha"]
         api(env, f"repos/{full}/git/refs", "POST", {"ref": f"refs/tags/v{VERSION}", "sha": sha})
         print(f"tag v{VERSION} pushed")
-    for _ in range(100):
+    for attempt in range(100):
         runs = api(env, f"repos/{full}/actions/workflows/release.yml/runs?per_page=1", missing_ok=True)
         latest = (runs or {}).get("workflow_runs") or [None]
         if latest[0] and latest[0]["status"] == "completed":
             if latest[0]["conclusion"] != "success":
                 fail(f"release failed: {latest[0]['html_url']} (fix it, then restart this execution)")
             break
+        waiting(attempt, f"Esperando o GitHub Actions construir a imagem {VERSION} de {NAME}",
+                latest[0]["html_url"] if latest[0] else f"https://github.com/{full}/actions")
         time.sleep(15)
     else:
         fail("the release did not finish in 25 minutes")

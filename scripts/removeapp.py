@@ -112,11 +112,12 @@ def disable_pr():
 def disable():
     env = github()
     merge(env, os.environ.get("REMOVE_PR", ""))
-    for _ in range(60):   # Argo CD polls main every 3 minutes
+    for attempt in range(60):   # Argo CD polls main every 3 minutes
         r = run(["kubectl", "get", "deployment", "-n", NAME, "-o", "name"], check=False)
         if r.returncode == 0 and not r.stdout.strip():
             print(f"{NAME} is off the cluster")
             return
+        newapp.waiting(attempt, f"Esperando o Argo CD remover o app {NAME} do cluster", newapp.argocd("root"))
         time.sleep(15)
     fail(f"{NAME} is still running after 15 minutes; check the root app in Argo CD")
 

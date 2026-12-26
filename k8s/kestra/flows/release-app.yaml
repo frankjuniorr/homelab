@@ -26,7 +26,7 @@ tasks:
         set -e
         git clone -q https://github.com/frankjuniorr/homelab.git code
         git -C code checkout -q __REVISION__
-        python3 code/scripts/releaseapp.py check
+        python3 -u code/scripts/releaseapp.py check
   - id: tag_and_build
     type: io.kestra.plugin.scripts.shell.Commands
     taskRunner: { type: io.kestra.plugin.core.runner.Process }
@@ -39,7 +39,7 @@ tasks:
         set -e
         git clone -q https://github.com/frankjuniorr/homelab.git code
         git -C code checkout -q __REVISION__
-        python3 code/scripts/releaseapp.py tag
+        python3 -u code/scripts/releaseapp.py tag
   - id: pull_request
     type: io.kestra.plugin.scripts.shell.Commands
     taskRunner: { type: io.kestra.plugin.core.runner.Process }
@@ -52,7 +52,7 @@ tasks:
         set -e
         git clone -q https://github.com/frankjuniorr/homelab.git code
         git -C code checkout -q __REVISION__
-        python3 code/scripts/releaseapp.py pull_request
+        python3 -u code/scripts/releaseapp.py pull_request
   - id: waiting_for_you
     type: io.kestra.plugin.core.log.Log
     runIf: "{{ outputs.pull_request.vars.pull_request != '' }}"
@@ -79,4 +79,4 @@ tasks:
         set -e
         git clone -q https://github.com/frankjuniorr/homelab.git code
         git -C code checkout -q __REVISION__
-        python3 code/scripts/releaseapp.py deploy
+        python3 -u code/scripts/releaseapp.py deploy

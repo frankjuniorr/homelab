@@ -37,7 +37,7 @@ tasks:
         set -e
         git clone -q https://github.com/frankjuniorr/homelab.git code
         git -C code checkout -q __REVISION__
-        python3 code/scripts/removeapp.py check
+        python3 -u code/scripts/removeapp.py check
   - id: pull_request
     type: io.kestra.plugin.scripts.shell.Commands
     taskRunner: { type: io.kestra.plugin.core.runner.Process }
@@ -52,7 +52,7 @@ tasks:
         set -e
         git clone -q https://github.com/frankjuniorr/homelab.git code
         git -C code checkout -q __REVISION__
-        python3 code/scripts/removeapp.py disable_pr
+        python3 -u code/scripts/removeapp.py disable_pr
   - id: waiting_for_you
     type: io.kestra.plugin.core.log.Log
     message: |
@@ -80,7 +80,7 @@ tasks:
         set -e
         git clone -q https://github.com/frankjuniorr/homelab.git code
         git -C code checkout -q __REVISION__
-        python3 code/scripts/removeapp.py disable
+        python3 -u code/scripts/removeapp.py disable
   - id: purge
     type: io.kestra.plugin.scripts.shell.Commands
     taskRunner: { type: io.kestra.plugin.core.runner.Process }
@@ -96,7 +96,7 @@ tasks:
         set -e
         git clone -q https://github.com/frankjuniorr/homelab.git code
         git -C code checkout -q __REVISION__
-        python3 code/scripts/removeapp.py purge
+        python3 -u code/scripts/removeapp.py purge
   - id: unregister
     type: io.kestra.plugin.scripts.shell.Commands
     taskRunner: { type: io.kestra.plugin.core.runner.Process }
@@ -111,7 +111,7 @@ tasks:
         set -e
         git clone -q https://github.com/frankjuniorr/homelab.git code
         git -C code checkout -q __REVISION__
-        python3 code/scripts/removeapp.py unregister
+        python3 -u code/scripts/removeapp.py unregister
   - id: repository
     type: io.kestra.plugin.scripts.shell.Commands
     taskRunner: { type: io.kestra.plugin.core.runner.Process }
@@ -126,4 +126,4 @@ tasks:
         set -e
         git clone -q https://github.com/frankjuniorr/homelab.git code
         git -C code checkout -q __REVISION__
-        python3 code/scripts/removeapp.py repository
+        python3 -u code/scripts/removeapp.py repository
