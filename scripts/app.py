@@ -1,0 +1,344 @@
+#!/usr/bin/env python3
+"""Creates, disables and purges the apps listed in apps.yaml. Idempotent: `new` twice changes nothing.
+
+Credentials live in 1Password (vault "Homelab | Kestra", one item per app), never in the repository or the
+Ansible vault, so the same script can run inside Kestra. PostgreSQL (role `provisioner`) and Garage (admin API)
+only accept the cluster nodes, so their commands run through the Kestra pod unless APP_IN_CLUSTER is set.
+"""
+import argparse, base64, datetime, hashlib, json, os, pathlib, re, secrets, shutil, subprocess, sys
+import urllib.parse
+import yaml
+
+ROOT = pathlib.Path(__file__).resolve().parent.parent
+LIST = ROOT / "apps.yaml"
+VAULT = os.environ.get("APP_OP_VAULT", "Homelab | Kestra")
+DOMAIN = os.environ.get("HOMELAB_DOMAIN", "frank.lab.io")
+HOST = f"netuno-host.{DOMAIN}"
+CERT = "/api/v1/namespaces/kube-system/services/http:sealed-secrets-controller:http/proxy/v1/cert.pem"
+NAME = re.compile(r"^[a-z][a-z0-9-]{1,30}$")
+RESERVED = {"postgres", "provisioner", "kestra", "wikijs", "atuin", "calm", "startpage", "garage", "garage-console",
+            "homepage", "argocd", "gateway", "external", "assets", "s3", "default"}
+
+
+def run(argv, stdin=None, check=True):
+    r = subprocess.run(argv, input=stdin, capture_output=True, text=True, timeout=600)
+    if check and r.returncode:
+        sys.exit(f"{argv[0]} failed: {r.stderr.strip()[:600]}")
+    return r
+
+
+def kubectl(*args):
+    base = ["kubectl"]
+    if not os.environ.get("APP_IN_CLUSTER"):
+        base += ["--kubeconfig", os.path.expanduser("~/.kube/homelab.yaml")]
+    return base + list(args)
+
+
+def inside(argv):
+    """argv run from a cluster node (the only sources PostgreSQL and the Garage admin API accept)."""
+    return argv if os.environ.get("APP_IN_CLUSTER") else kubectl("exec", "-i", "-n", "kestra", "deploy/kestra", "--", *argv)
+
+
+# --- apps.yaml ---------------------------------------------------------------------------------------------------
+def load():
+    data = yaml.safe_load(LIST.read_text()) if LIST.exists() else None
+    return (data or {}).get("apps") or {}
+
+
+def save(apps):
+    head = "".join(l for l in LIST.read_text().splitlines(True) if l.startswith("#")) if LIST.exists() else ""
+    LIST.write_text(head + yaml.safe_dump({"apps": apps}, sort_keys=False, allow_unicode=True))
+
+
+# --- 1Password ---------------------------------------------------------------------------------------------------
+def op_item(name):
+    r = run(["op", "item", "get", f"app {name}", "--vault", VAULT, "--format", "json", "--reveal"], check=False)
+    if r.returncode:
+        if "isn't an item" in r.stderr:
+            return None
+        sys.exit(f"op failed: {r.stderr.strip()[:300]}")
+    return {f["label"]: f.get("value", "") for f in json.loads(r.stdout)["fields"]}
+
+
+def op_save(name, fields, exists):
+    item = {"title": f"app {name}", "category": "SECURE_NOTE",
+            "fields": [{"id": k, "label": k, "type": "CONCEALED", "value": v} for k, v in fields.items()]}
+    if exists:
+        current = json.loads(run(["op", "item", "get", f"app {name}", "--vault", VAULT, "--format", "json", "--reveal"]).stdout)
+        current["fields"] = [f for f in current["fields"] if f.get("label") not in fields] + item["fields"]
+        run(["op", "item", "edit", current["id"], "--vault", VAULT], stdin=json.dumps(current))
+    else:
+        run(["op", "item", "create", "--vault", VAULT, "-"], stdin=json.dumps(item))
+
+
+# --- PostgreSQL --------------------------------------------------------------------------------------------------
+def provisioner_password():
+    return run(["op", "item", "get", "PostgreSQL provisioner", "--vault", VAULT, "--fields", "password", "--reveal"]).stdout.strip()
+
+
+def psql(sql, db="postgres"):
+    # The password travels on the first line of stdin, never on a command line.
+    cmd = f'IFS= read -r PGPASSWORD; export PGPASSWORD; exec psql -X -q -At -v ON_ERROR_STOP=1 -h {HOST} -U provisioner -d {db}'
+    return run(inside(["sh", "-c", cmd]), stdin=provisioner_password() + "\n" + sql).stdout.strip()
+
+
+def database_exists(name):
+    return psql(f"SELECT 1 FROM pg_database WHERE datname = '{name}';") == "1"
+
+
+def ensure_database(name, password):
+    # name is validated and password is hex, so both are safe inside quotes.
+    if psql(f"SELECT 1 FROM pg_roles WHERE rolname = '{name}';") != "1":
+        psql(f"CREATE ROLE \"{name}\" LOGIN PASSWORD '{password}';")
+        print(f"postgres: role {name} created")
+    if not database_exists(name):
+        psql(f'CREATE DATABASE "{name}" OWNER "{name}";\nSET ROLE "{name}";\n'
+             f'REVOKE CONNECT, TEMPORARY ON DATABASE "{name}" FROM PUBLIC;')
+        print(f"postgres: database {name} created")
+
+
+# --- Garage ------------------------------------------------------------------------------------------------------
+def garage_token():
+    if os.environ.get("GARAGE_ADMIN_TOKEN"):
+        return os.environ["GARAGE_ADMIN_TOKEN"]
+    out = run(["ansible-vault", "view", str(ROOT / "stacks/group_vars/all/vault.yml"), "--vault-password-file",
+               os.path.expanduser("~/.config/homelab-iac/.vault_pass")]).stdout
+    return yaml.safe_load(out)["vault_garage_admin_token"]
+
+
+def garage(path, body=None, missing_ok=False):
+    config = f'header = "Authorization: Bearer {garage_token()}"\n'
+    if body is not None:
+        config += f'request = "POST"\nheader = "Content-Type: application/json"\ndata = {json.dumps(json.dumps(body))}\n'
+    r = run(inside(["curl", "-sS", "-w", "\n%{http_code}", "-K", "-", f"http://{HOST}:3903{path}"]), stdin=config)
+    text, code = r.stdout.rsplit("\n", 1)
+    if code == "404" and missing_ok:
+        return None
+    if not code.startswith("2"):
+        sys.exit(f"garage {path.split('?')[0]}: HTTP {code} {text[:300]}")
+    return json.loads(text) if text.strip() else {}
+
+
+def ensure_bucket(name, item):
+    bucket = garage(f"/v2/GetBucketInfo?globalAlias={name}", missing_ok=True)
+    if bucket is None:
+        bucket = garage("/v2/CreateBucket", {"globalAlias": name})
+        print(f"garage: bucket {name} created")
+    fields = {}
+    if not item.get("s3_access_key"):
+        key = garage("/v2/CreateKey", {"name": f"app-{name}"})
+        fields = {"s3_access_key": key["accessKeyId"], "s3_secret_key": key["secretAccessKey"]}
+        print(f"garage: key app-{name} created")
+    key_id = fields.get("s3_access_key") or item["s3_access_key"]
+    if not any(k["accessKeyId"] == key_id and k["permissions"].get("write") for k in bucket.get("keys", [])):
+        garage("/v2/AllowBucketKey", {"bucketId": bucket["id"], "accessKeyId": key_id,
+                                      "permissions": {"read": True, "write": True, "owner": False}})
+    return fields
+
+
+# --- repository files --------------------------------------------------------------------------------------------
+def write(path, text):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    if not path.exists() or path.read_text() != text:
+        path.write_text(text)
+        print(f"file: {path.relative_to(ROOT)}")
+
+
+def seal(name, data):
+    sealed = ROOT / f"k8s/{name}/templates/secret.sealed.yaml"
+    digest = hashlib.sha256(json.dumps(data, sort_keys=True).encode()).hexdigest()
+    if sealed.exists() and f"# input: {digest}\n" in sealed.read_text():   # secrets-ok: a digest of random secrets
+        return digest
+    cert = run(kubectl("get", "--raw", CERT)).stdout
+    manifest = {"apiVersion": "v1", "kind": "Secret", "metadata": {"name": f"{name}-env", "namespace": name},
+                "data": {k: base64.b64encode(v.encode()).decode() for k, v in data.items()}}
+    tmp = pathlib.Path(os.environ.get("XDG_RUNTIME_DIR", "/tmp")) / f"sealing-cert-{os.getpid()}.pem"
+    tmp.write_text(cert)
+    try:
+        binary = os.environ.get("KUBESEAL_BIN") or shutil.which("kubeseal")
+        if binary:
+            argv = [binary]
+        else:
+            image = re.search(r'^kubeseal_image:\s*"?([^"\s#]+)', (ROOT / "stacks/group_vars/all/stacks.yml").read_text(), re.M)[1]
+            argv = ["docker", "run", "--rm", "-i", "--network", "none", "-v", f"{tmp}:{tmp}:ro", image]
+        out = run(argv + ["--cert", str(tmp), "--format", "yaml"], stdin=json.dumps(manifest)).stdout
+    finally:
+        tmp.unlink()
+    write(sealed, f"# Sealed by scripts/app.py.\n# input: {digest}\n{out}")
+    return digest
+
+
+def files(name, app, secret_digest):
+    chart = ROOT / f"k8s/{name}"
+    values = chart / "values.yaml"
+    tag = (yaml.safe_load(values.read_text())["image"]["tag"] if values.exists() else app.get("version", "0.1.0"))
+    write(chart / "Chart.yaml", f"# Generated by scripts/app.py from apps.yaml.\napiVersion: v2\nname: {name}\n"
+          f"version: 0.1.0\ndependencies:\n  - name: app\n    version: 0.1.0\n    repository: file://../charts/app\n")
+    write(chart / "templates/app.yaml", '{{ include "app.all" . }}\n')
+    doc = {"image": {"repository": app["image"], "tag": str(tag)}, "hostname": f"{name}.{DOMAIN}",
+           "homepage": {"name": app.get("title", name), "description": app.get("description", ""),
+                        "icon": app.get("icon", "mdi-application")},
+           "resources": app["resources"]}
+    for key in ("port", "healthPath", "env"):
+        if key in app:
+            doc[key] = app[key]
+    if secret_digest:
+        doc["secretName"] = f"{name}-env"
+        doc["podAnnotations"] = {"checksum/env": secret_digest[:16]}
+    text = yaml.safe_dump(doc, sort_keys=False, allow_unicode=True)
+    # the deploy job edits this line with a sed that expects the quotes
+    text = re.sub(r"^  tag: .*$", f'  tag: "{tag}"', text, count=1, flags=re.M)
+    write(values, "# Generated by scripts/app.py from apps.yaml; only image.tag is kept across runs.\n" + text)
+    write(ROOT / f"k8s/apps/{name}.yaml", f"""# Generated by scripts/app.py. The finalizer makes removing this file remove the app from the cluster.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: {name}
+  namespace: argocd
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/frankjuniorr/homelab.git
+    targetRevision: main
+    path: k8s/{name}
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: {name}
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    retry:
+      limit: 10
+      backoff:
+        duration: 15s
+        factor: 2
+        maxDuration: 3m
+    syncOptions:
+      - CreateNamespace=true
+""")
+
+
+# --- commands ----------------------------------------------------------------------------------------------------
+def new(args):
+    name, apps = args.name, load()
+    if not NAME.match(name) or (name not in apps and (name in RESERVED or (ROOT / f"k8s/{name}").exists())):
+        sys.exit(f"invalid, reserved or already used name: {name}")
+    app = apps.get(name) or {
+        "title": args.title or name, "description": args.description or "",
+        "image": args.image or f"ghcr.io/frankjuniorr/{name}", "version": args.version,
+        "database": args.database, "bucket": args.bucket,
+        "resources": {"requests": {"cpu": "20m", "memory": "64Mi"}, "limits": {"cpu": "500m", "memory": "256Mi"}}}
+    app.pop("disabled", None)
+    apps[name] = app
+    save(apps)
+    data = {}
+    if app.get("database") or app.get("bucket"):
+        item = op_item(name)
+        exists, item = item is not None, item or {}
+        fields = {}
+        if app.get("database") and not item.get("db_password"):
+            fields["db_password"] = secrets.token_hex(24)
+        if app.get("bucket"):
+            fields.update(ensure_bucket(name, item))
+        if fields:
+            op_save(name, fields, exists)   # before the database: a password is never set and then lost
+            item.update(fields)
+        if app.get("database"):
+            ensure_database(name, item["db_password"])
+            data["DATABASE_URL"] = f"postgres://{name}:{item['db_password']}@{HOST}:5432/{name}?sslmode=disable"
+        if app.get("bucket"):
+            data.update(S3_ENDPOINT=f"http://{HOST}:3900", S3_REGION="garage", S3_BUCKET=name,
+                        S3_ACCESS_KEY=item["s3_access_key"], S3_SECRET_KEY=item["s3_secret_key"])
+    files(name, app, seal(name, data) if data else None)
+    print(f"{name}: ready. Commit, open a pull request and merge it; then https://{name}.{DOMAIN}")
+
+
+def disable(args):
+    apps = load()
+    if args.name not in apps:
+        sys.exit(f"{args.name} is not in apps.yaml")
+    apps[args.name]["disabled"] = True
+    save(apps)
+    (ROOT / f"k8s/apps/{args.name}.yaml").unlink(missing_ok=True)
+    print(f"{args.name}: disabled once merged (data kept). `just app-new {args.name}` brings it back.")
+
+
+def s3(item, name, *args):
+    config = f'user = "{item["s3_access_key"]}:{item["s3_secret_key"]}"\naws-sigv4 = "aws:amz:garage:s3"\n'
+    r = run(inside(["curl", "-sS", "--fail", "-K", "-", *args]), stdin=config)
+    return r.stdout
+
+
+def empty_bucket(name, item):
+    while True:
+        xml = s3(item, name, f"http://{HOST}:3900/{name}?list-type=2")
+        keys = [k.replace("&amp;", "&").replace("&lt;", "<").replace("&gt;", ">").replace("&quot;", '"').replace("&apos;", "'")
+                for k in re.findall(r"<Key>(.*?)</Key>", xml, re.S)]
+        if not keys:
+            return
+        for key in keys:
+            s3(item, name, "-X", "DELETE", f"http://{HOST}:3900/{name}/{urllib.parse.quote(key)}")
+        print(f"garage: {len(keys)} object(s) removed")
+
+
+def purge(args):
+    name, apps = args.name, load()
+    if name not in apps:
+        sys.exit(f"{name} is not in apps.yaml (only apps created by this script can be purged)")
+    if not apps[name].get("disabled"):
+        sys.exit(f"disable {name} first and merge it, so nothing is writing to its data")
+    if run(kubectl("get", "namespace", name), check=False).returncode == 0 and \
+            run(kubectl("get", "deployment", "-n", name, "-o", "name")).stdout.strip():
+        sys.exit(f"{name} is still running: merge the disable first")
+    typed = args.confirm if args.confirm is not None else input(f"Type the app name to destroy its data ({name}): ")
+    if typed != name:
+        sys.exit("name does not match, nothing removed")
+    app, item = apps[name], op_item(name) or {}
+    if app.get("database") and database_exists(name):
+        # Final dump as the app itself; kept outside the repository.
+        folder = pathlib.Path(os.environ.get("APP_PURGE_DIR", "~/homelab-purged")).expanduser()
+        folder.mkdir(mode=0o700, parents=True, exist_ok=True)
+        out = folder / f"{name}-{datetime.date.today():%Y%m%d}.sql"
+        cmd = f"IFS= read -r PGPASSWORD; export PGPASSWORD; exec pg_dump -h {HOST} -U {name} -d {name}"
+        dump = run(inside(["sh", "-c", cmd]), stdin=item["db_password"] + "\n").stdout
+        out.touch(mode=0o600)
+        out.write_text(dump)
+        print(f"postgres: final dump in {out}")
+        psql(f'SET ROLE "{name}";\nDROP DATABASE "{name}" WITH (FORCE);')
+        psql(f'DROP ROLE "{name}";')
+        print("postgres: database and role removed")
+    if app.get("bucket"):
+        bucket = garage(f"/v2/GetBucketInfo?globalAlias={name}", missing_ok=True)
+        if bucket:
+            empty_bucket(name, item)   # the nightly mirror on netuno keeps its copy
+            garage(f"/v2/DeleteBucket?id={bucket['id']}", {})
+        if item.get("s3_access_key"):
+            garage(f"/v2/DeleteKey?id={item['s3_access_key']}", {}, missing_ok=True)
+        print("garage: bucket and key removed")
+    if item:
+        run(["op", "item", "delete", f"app {name}", "--vault", VAULT, "--archive"])
+    shutil.rmtree(ROOT / f"k8s/{name}", ignore_errors=True)
+    (ROOT / f"k8s/apps/{name}.yaml").unlink(missing_ok=True)
+    del apps[name]
+    save(apps)
+    print(f"{name}: purged. Commit the removal.")
+
+
+def main():
+    p = argparse.ArgumentParser(description=__doc__)
+    sub = p.add_subparsers(required=True)
+    n = sub.add_parser("new"); n.set_defaults(func=new)
+    n.add_argument("name"); n.add_argument("--title"); n.add_argument("--description")
+    n.add_argument("--image"); n.add_argument("--version", default="0.1.0")
+    n.add_argument("--database", action="store_true"); n.add_argument("--bucket", action="store_true")
+    d = sub.add_parser("disable"); d.set_defaults(func=disable); d.add_argument("name")
+    g = sub.add_parser("purge"); g.set_defaults(func=purge); g.add_argument("name"); g.add_argument("--confirm")
+    args = p.parse_args()
+    args.func(args)
+
+
+if __name__ == "__main__":
+    main()

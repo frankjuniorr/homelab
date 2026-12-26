@@ -108,6 +108,18 @@ k8s-wikijs: secrets-encrypt
 k8s-kestra: secrets-encrypt
     cd stacks && {{ansible_cmd}} k8s-kestra.yaml
 
+# Cria (ou reaplica) um app do apps.yaml: chart, banco, bucket e segredos. Ex.: just app-new demo --database --bucket
+app-new +args:
+    python3 scripts/app.py new {{args}}
+
+# Tira o app do ar mantendo os dados (vale após o merge)
+app-disable name:
+    python3 scripts/app.py disable {{name}}
+
+# Apaga os dados de um app já desativado (dump final e confirmação digitando o nome)
+app-purge name:
+    python3 scripts/app.py purge {{name}}
+
 # Instala/configura/inicia os apps do Home Assistant declarados em haos_addons (File editor, Samba, Terminal & SSH)
 deploy-ha-addons:
     cd infra && {{ansible_cmd}} main.yaml --tags "haos-addons"
