@@ -23,7 +23,9 @@ RESERVED = {"postgres", "provisioner", "kestra", "wikijs", "atuin", "calm", "sta
 def run(argv, stdin=None, check=True):
     r = subprocess.run(argv, input=stdin, capture_output=True, text=True, timeout=600)
     if check and r.returncode:
-        sys.exit(f"{argv[0]} failed: {r.stderr.strip()[:600]}")
+        # PostgreSQL echoes the failing statement, which may carry a new role password
+        message = re.sub(r"(PASSWORD\s+')[^'\n]*", r"\1***", r.stderr.strip())
+        sys.exit(f"{argv[0]} failed: {message[:600]}")
     return r
 
 
@@ -324,6 +326,8 @@ def purge(args):
     (ROOT / f"k8s/apps/{name}.yaml").unlink(missing_ok=True)
     del apps[name]
     save(apps)
+    if run(kubectl("delete", "namespace", name, "--ignore-not-found"), check=False).returncode:   # CreateNamespace leaves it behind
+        print(f"note: could not delete the namespace {name}")
     print(f"{name}: purged. Commit the removal.")
 
 

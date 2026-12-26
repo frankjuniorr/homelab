@@ -101,6 +101,9 @@ just deploy            # infra → stacks
 | `just k8s-homepage` | Render and seal the secrets of the Homepage running on the cluster. |
 | `just k8s-wikijs` | Seal the database connection and the first admin account of Wiki.js. |
 | `just k8s-kestra` | Seal the Kestra database connection, first login and 1Password service account token. |
+| `just app-new <name> [--database] [--bucket]` | Create or reapply an app of `apps.yaml`: chart, Argo CD app, database, bucket and sealed secrets. |
+| `just app-disable <name>` | Take the app off the cluster (after merge), keeping its data. |
+| `just app-purge <name>` | Destroy the data of a disabled app, after a final dump. |
 | `just k8s-garage-console` | Seal the login and Garage connections of the Garage Console. |
 | `just k8s-startpage` | Seal the database connection and the initial links of the Startpage. |
 | `just k8s-calm` | Seal the database, object storage and integration secrets of the CALM running on the cluster. |
