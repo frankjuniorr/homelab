@@ -13,6 +13,12 @@ automation: !include automations.yaml
 script: !include scripts.yaml
 scene: !include scenes.yaml
 
+# Spotify album ids that CALM already matched to each record, asked on demand by the "play" script.
+rest_command:
+  calm_spotify_links:
+    url: "https://calm.{{ haos_homelab_domain }}/api/v1/spotify/links"
+    verify_ssl: false
+
 # CALM collection API (cluster, LAN only, no authentication), read-only sensors for the "Vinil" dashboard view.
 # verify_ssl is off because Home Assistant Core does not trust the homelab's internal CA.
 rest:
