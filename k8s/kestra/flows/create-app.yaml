@@ -1,0 +1,138 @@
+id: create-app
+namespace: homelab.apps
+description: |
+  New app from an existing template: repository, first release, chart, database, bucket, secrets, pull request.
+  It pauses for review; resume to merge (which deploys), check the app and create the wiki pages and Plane items.
+  Restarting a failed execution is safe: what exists is kept.
+inputs:
+  - id: name
+    type: STRING
+    description: "Short name in lowercase: repository, namespace, database and https://<name>.frank.lab.io"
+    validator: ^[a-z][a-z0-9-]{1,30}$
+  - id: title
+    type: STRING
+    description: Display name
+  - id: description
+    type: STRING
+    description: One sentence (README, About page, Homepage card and wiki)
+  - id: template
+    type: SELECT
+    description: Existing GitHub template (repository marked as template with the topic homelab-app)
+    values: [go-app-template]
+    defaults: go-app-template
+  - id: database
+    type: BOOLEAN
+    description: Needs PostgreSQL
+    defaults: false
+  - id: bucket
+    type: BOOLEAN
+    description: Needs S3 (Garage)
+    defaults: false
+tasks:
+  - id: preflight
+    type: io.kestra.plugin.scripts.shell.Commands
+    taskRunner: { type: io.kestra.plugin.core.runner.Process }
+    env:
+      OP_SERVICE_ACCOUNT_TOKEN: "{{ secret('OP_TOKEN') }}"
+      NEWAPP_NAME: "{{ inputs.name }}"
+      NEWAPP_TITLE: "{{ inputs.title }}"
+      NEWAPP_DESCRIPTION: "{{ inputs.description }}"
+      NEWAPP_TEMPLATE: "{{ inputs.template }}"
+      NEWAPP_DATABASE: "{{ inputs.database }}"
+      NEWAPP_BUCKET: "{{ inputs.bucket }}"
+    commands:
+      - |
+        set -e
+        git clone -q https://github.com/frankjuniorr/homelab.git code
+        git -C code checkout -q __REVISION__
+        python3 code/scripts/newapp.py check
+  - id: repository
+    type: io.kestra.plugin.scripts.shell.Commands
+    taskRunner: { type: io.kestra.plugin.core.runner.Process }
+    env:
+      OP_SERVICE_ACCOUNT_TOKEN: "{{ secret('OP_TOKEN') }}"
+      NEWAPP_NAME: "{{ inputs.name }}"
+      NEWAPP_TITLE: "{{ inputs.title }}"
+      NEWAPP_DESCRIPTION: "{{ inputs.description }}"
+      NEWAPP_TEMPLATE: "{{ inputs.template }}"
+      NEWAPP_DATABASE: "{{ inputs.database }}"
+      NEWAPP_BUCKET: "{{ inputs.bucket }}"
+    commands:
+      - |
+        set -e
+        git clone -q https://github.com/frankjuniorr/homelab.git code
+        git -C code checkout -q __REVISION__
+        python3 code/scripts/newapp.py repo
+  - id: first_release
+    type: io.kestra.plugin.scripts.shell.Commands
+    taskRunner: { type: io.kestra.plugin.core.runner.Process }
+    env:
+      OP_SERVICE_ACCOUNT_TOKEN: "{{ secret('OP_TOKEN') }}"
+      NEWAPP_NAME: "{{ inputs.name }}"
+      NEWAPP_TITLE: "{{ inputs.title }}"
+      NEWAPP_DESCRIPTION: "{{ inputs.description }}"
+      NEWAPP_TEMPLATE: "{{ inputs.template }}"
+      NEWAPP_DATABASE: "{{ inputs.database }}"
+      NEWAPP_BUCKET: "{{ inputs.bucket }}"
+    commands:
+      - |
+        set -e
+        git clone -q https://github.com/frankjuniorr/homelab.git code
+        git -C code checkout -q __REVISION__
+        python3 code/scripts/newapp.py release
+  - id: pull_request
+    type: io.kestra.plugin.scripts.shell.Commands
+    taskRunner: { type: io.kestra.plugin.core.runner.Process }
+    env:
+      OP_SERVICE_ACCOUNT_TOKEN: "{{ secret('OP_TOKEN') }}"
+      NEWAPP_NAME: "{{ inputs.name }}"
+      NEWAPP_TITLE: "{{ inputs.title }}"
+      NEWAPP_DESCRIPTION: "{{ inputs.description }}"
+      NEWAPP_TEMPLATE: "{{ inputs.template }}"
+      NEWAPP_DATABASE: "{{ inputs.database }}"
+      NEWAPP_BUCKET: "{{ inputs.bucket }}"
+    commands:
+      - |
+        set -e
+        git clone -q https://github.com/frankjuniorr/homelab.git code
+        git -C code checkout -q __REVISION__
+        python3 code/scripts/newapp.py chart
+  - id: review
+    type: io.kestra.plugin.core.flow.Pause
+    description: Review the pull request (link in the logs of pull_request), then Resume to merge and deploy.
+  - id: deploy
+    type: io.kestra.plugin.scripts.shell.Commands
+    taskRunner: { type: io.kestra.plugin.core.runner.Process }
+    env:
+      OP_SERVICE_ACCOUNT_TOKEN: "{{ secret('OP_TOKEN') }}"
+      NEWAPP_NAME: "{{ inputs.name }}"
+      NEWAPP_TITLE: "{{ inputs.title }}"
+      NEWAPP_DESCRIPTION: "{{ inputs.description }}"
+      NEWAPP_TEMPLATE: "{{ inputs.template }}"
+      NEWAPP_DATABASE: "{{ inputs.database }}"
+      NEWAPP_BUCKET: "{{ inputs.bucket }}"
+      NEWAPP_PR: "{{ outputs.pull_request.vars.pull_request }}"
+    commands:
+      - |
+        set -e
+        git clone -q https://github.com/frankjuniorr/homelab.git code
+        git -C code checkout -q __REVISION__
+        python3 code/scripts/newapp.py merge
+  - id: register
+    type: io.kestra.plugin.scripts.shell.Commands
+    taskRunner: { type: io.kestra.plugin.core.runner.Process }
+    env:
+      OP_SERVICE_ACCOUNT_TOKEN: "{{ secret('OP_TOKEN') }}"
+      NEWAPP_NAME: "{{ inputs.name }}"
+      NEWAPP_TITLE: "{{ inputs.title }}"
+      NEWAPP_DESCRIPTION: "{{ inputs.description }}"
+      NEWAPP_TEMPLATE: "{{ inputs.template }}"
+      NEWAPP_DATABASE: "{{ inputs.database }}"
+      NEWAPP_BUCKET: "{{ inputs.bucket }}"
+      NEWAPP_PR: "{{ outputs.pull_request.vars.pull_request }}"
+    commands:
+      - |
+        set -e
+        git clone -q https://github.com/frankjuniorr/homelab.git code
+        git -C code checkout -q __REVISION__
+        python3 code/scripts/newapp.py register

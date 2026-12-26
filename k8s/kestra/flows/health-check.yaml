@@ -9,6 +9,7 @@ tasks:
   - id: check
     type: io.kestra.plugin.scripts.shell.Commands
     taskRunner: { type: io.kestra.plugin.core.runner.Process }
+    interpreter: [/bin/bash, -c]
     commands:
       - |
         problems=0
@@ -23,6 +24,7 @@ tasks:
         done <<< "$(kubectl get certificates -A -o jsonpath='{range .items[*]}{.metadata.namespace}{" "}{.metadata.name}{" "}{.status.notAfter}{"\n"}{end}')"
         for host in $(kubectl get httproutes -A -o jsonpath='{range .items[*]}{.spec.hostnames[*]}{"\n"}{end}' | tr ' ' '\n' | sort -u); do
           # availability only (no credentials sent): the internal CA is not in the image
+          case "$host" in duplicati.*) continue ;; esac   # stack disabled on purpose, route kept
           code=$(curl -sk -o /dev/null -m 15 -w '%{http_code}' "https://$host/")
           case "$code" in 000|5*) report "https://$host answered $code" ;; esac
         done

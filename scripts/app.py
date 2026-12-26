@@ -9,7 +9,7 @@ import argparse, base64, datetime, hashlib, json, os, pathlib, re, secrets, shut
 import urllib.parse
 import yaml
 
-ROOT = pathlib.Path(__file__).resolve().parent.parent
+ROOT = pathlib.Path(os.environ.get("APP_ROOT") or pathlib.Path(__file__).resolve().parent.parent)
 LIST = ROOT / "apps.yaml"
 VAULT = os.environ.get("APP_OP_VAULT", "Homelab | Kestra")
 DOMAIN = os.environ.get("HOMELAB_DOMAIN", "frank.lab.io")

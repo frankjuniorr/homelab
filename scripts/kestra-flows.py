@@ -17,8 +17,12 @@ def send(method, path, body):
     urllib.request.urlopen(req, timeout=60)
 
 
+# flows that run repository code are pinned to the revision of main at upload time, never to whatever main becomes
+subprocess.run(["git", "-C", str(ROOT), "fetch", "-q", "origin", "main"], check=True)
+REVISION = subprocess.run(["git", "-C", str(ROOT), "rev-parse", "origin/main"], capture_output=True, text=True, check=True).stdout.strip()
+
 for file in sorted((ROOT / "k8s/kestra/flows").glob("*.yaml")):
-    body = file.read_bytes()
+    body = file.read_text().replace("__REVISION__", REVISION).encode()
     flow = yaml.safe_load(body)
     try:
         try:
