@@ -11,6 +11,7 @@
   ['calm', 'Cluster', 'CALM', 'Catálogo de coleções', 'https://calm.' ~ d, 'calm', '', true],
   ['garage', 'Cluster', 'Garage Console', 'Buckets e chaves S3', 'https://garage.' ~ d, 'garage', '', true],
   ['wiki', 'Cluster', 'Wiki.js', 'Documentação', 'https://wiki.' ~ d, 'wikijs', '', true],
+  ['acervo', 'Cluster', 'Acervo', 'Relatórios periódicos', 'https://acervo.' ~ d, 'acervo', '', true],
   ['plane', 'Nuvem', 'Plane', 'Quadros de projetos', 'https://app.plane.so', 'plane', '', false],
   ['healthchecks', 'Nuvem', 'Healthchecks', 'Monitor dos backups', 'https://healthchecks.io', 'healthchecks', '', false],
   ['gcs', 'Nuvem', 'Cloud Storage', 'Buckets de backup', 'https://console.cloud.google.com/storage/browser', 'cloud-storage', '', false],
@@ -23,7 +24,7 @@
 {% for l in vault_homepage_vps_links %}
 {% set k = known.get(l.name, ['', l.description | default('')]) %}
 {% set _ = links.append({'id': 'vps' ~ loop.index, 'group': 'Nuvem' if l.name == 'OpenRouter' else 'VPS',
-                         'name': 'Acervo' if l.name == 'Acervo de estáticos' else l.name, 'desc': k[1], 'url': l.href,
+                         'name': 'Acervo (VPS)' if l.name == 'Acervo de estáticos' else l.name, 'desc': k[1], 'url': l.href,
                          'icon': k[0], 'source': 'freshrss' if l.name == 'FreshRSS' else '', 'monitor': l.monitor | default(true)}) %}
 {% endfor %}
 {{ links | to_json }}
