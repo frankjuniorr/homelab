@@ -6,7 +6,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 `homelab` is a **monorepo** (public on GitHub) that provisions and runs a personal homelab on **Proxmox**: Ansible creates the VMs, docker-compose stacks run the services. It replaces the former `homelab-iac` and `homelab-deploys` repos (archived).
 
-**Current scope = Phase 1 (Foundation) + the early start of the user-apps phase + the start of the Kubernetes phase + Garage object storage** (cluster VMs, K3s, Argo CD, Sealed Secrets, MetalLB, Envoy Gateway and cert-manager; apps on it: Homepage, Atuin, CALM, Wiki.js, Garage Console and Kestra) (first user app: CALM, on the cluster; its former netuno stack is disabled; more user apps will come soon, on the cluster, always as Helm charts kept in this repo). The other later phases (media/cloud, Kubernetes + GitOps, monitoring) are re-introduced gradually, **one phase at a time**. Do not add code for phases that are not being implemented.
+**Current scope = Phase 1 (Foundation) + the early start of the user-apps phase + the start of the Kubernetes phase + Garage object storage** (cluster VMs, K3s, Argo CD, Sealed Secrets, MetalLB, Envoy Gateway and cert-manager; apps on it: Homepage, Atuin, CALM, Wiki.js, Garage Console, Kestra and Startpage) (first user app: CALM, on the cluster; its former netuno stack is disabled; more user apps will come soon, on the cluster, always as Helm charts kept in this repo). The other later phases (media/cloud, Kubernetes + GitOps, monitoring) are re-introduced gradually, **one phase at a time**. Do not add code for phases that are not being implemented.
 
 ```
 infra/    →  stacks/    →  k8s/ (Argo CD, from main)
@@ -49,6 +49,7 @@ just k8s-wikijs        # seal the Wiki.js database connection and first admin ac
 just k8s-calm          # seal the CALM connections (PostgreSQL, Garage, optional tokens; only when they change)
 just k8s-kestra        # seal the Kestra connection, login and 1Password token (needs `op` signed in)
 just k8s-garage-console # seal the Garage Console login and Garage connections (only when they change)
+just k8s-startpage     # seal the Startpage database connection and initial links
 just k8s-ca            # create/renew the cluster's intermediate CA (SealedSecret); valid 3 years
 just deploy-k8s        # install/upgrade K3s on the cluster nodes (also part of deploy-infra); kubeconfig in ~/.kube/homelab.yaml
 just deploy-notes      # rewrite the Proxmox Notes of the VMs (also part of deploy-infra)
