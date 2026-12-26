@@ -35,6 +35,7 @@ This monorepo replaces the former `homelab-iac` and `homelab-deploys` repositori
 | **PostgreSQL** | Central database server for the apps on the Kubernetes cluster (only the nodes may connect; daily dumps) |
 | **Garage** | S3 object storage for the apps on the Kubernetes cluster (only the nodes may connect; daily bucket mirror) |
 | **Garage Console** | Web and terminal interfaces for Garage ([repo](https://github.com/frankjuniorr/garage-console)). On the Kubernetes cluster (Helm chart in `k8s/garage-console`), `https://garage.<domain>` |
+| **Acervo** | Report jobs (image of a private repo), started by the Kestra flow `homelab.acervo.acervo-job`; data in the Garage bucket `acervo`. Chart in `k8s/acervo`; no web page yet |
 | **Startpage** | Browser start page ("home"), a front-end over the Homepage ([repo](https://github.com/frankjuniorr/startpage)). On the Kubernetes cluster (Helm chart in `k8s/startpage`, links in PostgreSQL), `https://home.<domain>` |
 | **CALM** | Collections catalog — first user app. On the Kubernetes cluster (Helm chart in `k8s/calm`, data in PostgreSQL and Garage). The former compose stack on `netuno` is disabled; its data is kept there |
 
@@ -106,6 +107,7 @@ just deploy            # infra → stacks
 | `just app-disable <name>` | Take the app off the cluster (after merge), keeping its data. |
 | `just app-purge <name>` | Destroy the data of a disabled app, after a final dump. |
 | `just k8s-garage-console` | Seal the login and Garage connections of the Garage Console. |
+| `just k8s-acervo` | Seal the Acervo job settings and the token that pulls its private image. |
 | `just k8s-startpage` | Seal the database connection and the initial links of the Startpage. |
 | `just k8s-calm` | Seal the database, object storage and integration secrets of the CALM running on the cluster. |
 | `just upload-asset <file> [name]` | Upload or replace a public image: `https://assets.<domain>/<name>` (Garage). |

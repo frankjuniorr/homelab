@@ -1,0 +1,12 @@
+image:
+  repository: ghcr.io/frankjuniorr/acervo   # private package: pulled with the ghcr-pull secret
+  tag: "0.1.0"                              # published by the acervo repo (image/VERSION)
+
+secretName: acervo-env
+
+# One suspended CronJob per job. It is only the template of the Jobs that the Kestra flow creates.
+jobs: [publish, habits-monthly, habits-yearly, tasks-weekly, tasks-monthly]
+
+resources:
+  requests: {cpu: 100m, memory: 256Mi}
+  limits: {cpu: "1", memory: 1Gi}

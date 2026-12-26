@@ -16,7 +16,7 @@ DOMAIN = os.environ.get("HOMELAB_DOMAIN", "frank.lab.io")
 HOST = f"netuno-host.{DOMAIN}"
 CERT = "/api/v1/namespaces/kube-system/services/http:sealed-secrets-controller:http/proxy/v1/cert.pem"
 NAME = re.compile(r"^[a-z][a-z0-9-]{1,30}$")
-RESERVED = {"postgres", "provisioner", "kestra", "wikijs", "atuin", "calm", "startpage", "garage", "garage-console",
+RESERVED = {"acervo", "postgres", "provisioner", "kestra", "wikijs", "atuin", "calm", "startpage", "garage", "garage-console",
             "homepage", "argocd", "gateway", "external", "assets", "s3", "default"}
 
 

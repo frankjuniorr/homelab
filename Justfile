@@ -108,6 +108,10 @@ k8s-wikijs: secrets-encrypt
 k8s-kestra: secrets-encrypt
     cd stacks && {{ansible_cmd}} k8s-kestra.yaml
 
+# Sela os segredos dos jobs do Acervo (precisa do `op` logado); commitar o resultado
+k8s-acervo: secrets-encrypt
+    cd stacks && {{ansible_cmd}} k8s-acervo.yaml
+
 # Cria (ou reaplica) um app do apps.yaml: chart, banco, bucket e segredos. Ex.: just app-new demo --database --bucket
 app-new +args:
     python3 scripts/app.py new {{args}}
