@@ -1,0 +1,5 @@
+apiVersion: v2
+name: startpage
+description: Startpage (home) — the browser start page, a front-end over the Homepage.
+type: application
+version: 0.1.0   # chart version; the app version is `image.tag` in values.yaml

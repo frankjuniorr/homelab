@@ -1,0 +1,50 @@
+# Startpage on the cluster. The links live in PostgreSQL on netuno; live data comes from the Homepage.
+# The database connection and the initial links are sealed in secrets.sealed.yaml (`just k8s-startpage`).
+
+image:
+  api:
+    repository: ghcr.io/frankjuniorr/startpage-api
+  web:
+    repository: ghcr.io/frankjuniorr/startpage-web
+  tag: "0.1.0"   # both images; bumped by the Startpage release workflow
+  pullPolicy: IfNotPresent
+
+hostname: home.frank.lab.io
+
+homepage:
+  url: http://homepage.homepage.svc.cluster.local:3000
+  host: homepage.frank.lab.io   # must be listed in the Homepage's HOMEPAGE_ALLOWED_HOSTS
+
+gateway:
+  name: homelab
+  namespace: gateway
+  sectionName: https
+
+secretName: startpage-env        # secrets.sealed.yaml
+seedSecretName: startpage-seed   # initial links, loaded only into an empty database
+
+timezone: America/Recife
+clusterDomain: cluster.local
+
+api:
+  replicas: 1   # "down since" lives in memory
+  resources:
+    requests:
+      cpu: 20m
+      memory: 32Mi
+    limits:
+      cpu: 500m
+      memory: 256Mi
+
+web:
+  replicas: 1
+  # nginx resolves the api Service with this DNS server and ignores search domains (hence the FQDN upstream).
+  resolver: kube-dns.kube-system.svc.cluster.local
+  resources:
+    requests:
+      cpu: 10m
+      memory: 16Mi
+    limits:
+      cpu: 200m
+      memory: 128Mi
+  tmpSizeLimit: 16Mi

@@ -82,6 +82,14 @@ Helm chart in `k8s/calm/` (Argo CD app `k8s/apps/calm.yaml`, namespace `calm`), 
 
 **Restore test (2026-12-24):** a fresh dump of `calm` and the bucket mirror were restored into disposable, isolated PostgreSQL and Garage containers on netuno. Row counts and contents of every table matched, the pictures matched byte by byte, and a CALM API pointed at the copy served them. **Not tested:** restoring those two folders from Duplicati (Google Drive).
 
+## Startpage (on the cluster)
+
+Browser start page from the [startpage](https://github.com/frankjuniorr/startpage) repo. Helm chart in `k8s/startpage/` (Argo CD app `k8s/apps/startpage.yaml`, namespace `startpage`), `https://home.<domain>`.
+
+- Links live in the `startpage` database of the `postgres` stack; live data is read from the Homepage's internal, undocumented API (`http://homepage.homepage.svc.cluster.local:3000` with the public host name). Check the page after updating Homepage.
+- No authentication (LAN/VPN only): anyone who reaches it can edit the links.
+- `just k8s-startpage` seals the database URL and the initial links (`stacks/templates/startpage-links.json.j2`, VPS links from `vault_homepage_vps_links`). The links only seed an empty database.
+
 ## Wiki.js (cluster)
 
 Helm chart in `k8s/wikijs/` (Argo CD app `k8s/apps/wikijs.yaml`, namespace `wikijs`), `https://wiki.<domain>`. Wiki.js 3.x, one replica, no volume: pages, assets and settings live in the `wikijs` database of the `postgres` stack.

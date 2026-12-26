@@ -1,0 +1,29 @@
+{# Initial links of the Startpage. VPS links come from the vault (`vault_homepage_vps_links`). #}
+{% set d = homelab_domain %}
+{% set links = [] %}
+{% for l in [
+  ['proxmox', 'Casa', 'Proxmox', 'Máquinas virtuais', 'https://proxmox.' ~ d, 'proxmox', 'proxmox', true],
+  ['ha', 'Casa', 'Home Assistant', 'Automação da casa', 'https://ha.' ~ d, 'home-assistant', 'homeassistant', true],
+  ['adguard', 'Casa', 'AdGuard Home', 'DNS e bloqueio', 'https://adguard.' ~ d, 'adguard', 'adguard', true],
+  ['glances', 'Casa', 'Glances', 'Monitor do netuno', 'https://glances.' ~ d, 'glances', 'glances', true],
+  ['roteador', 'Casa', 'Roteador', 'Rede local', 'http://' ~ router_ip, 'router', '', true],
+  ['argocd', 'Cluster', 'Argo CD', 'Deploys GitOps', 'https://argocd.' ~ d, 'argocd', 'argocd', true],
+  ['calm', 'Cluster', 'CALM', 'Catálogo de coleções', 'https://calm.' ~ d, 'calm', '', true],
+  ['garage', 'Cluster', 'Garage Console', 'Buckets e chaves S3', 'https://garage.' ~ d, 'garage', '', true],
+  ['wiki', 'Cluster', 'Wiki.js', 'Documentação', 'https://wiki.' ~ d, 'wikijs', '', true],
+  ['plane', 'Nuvem', 'Plane', 'Quadros de projetos', 'https://app.plane.so', 'plane', '', false],
+  ['healthchecks', 'Nuvem', 'Healthchecks', 'Monitor dos backups', 'https://healthchecks.io', 'healthchecks', '', false],
+  ['gcs', 'Nuvem', 'Cloud Storage', 'Buckets de backup', 'https://console.cloud.google.com/storage/browser', 'cloud-storage', '', false],
+] %}
+{% set _ = links.append({'id': l[0], 'group': l[1], 'name': l[2], 'desc': l[3], 'url': l[4], 'icon': l[5], 'source': l[6], 'monitor': l[7]}) %}
+{% endfor %}
+{# Bundled icon and short text per VPS link, by name; unknown names draw their initial. #}
+{% set known = {'Hostinger': ['hostinger', 'Painel da VPS'], 'Hermes': ['hermes', 'Agente de IA'], 'FreshRSS': ['freshrss', 'Leitor de RSS'],
+                'OpenRouter': ['openrouter', 'API de modelos'], 'Acervo de estáticos': ['acervo', 'Arquivos estáticos']} %}
+{% for l in vault_homepage_vps_links %}
+{% set k = known.get(l.name, ['', l.description | default('')]) %}
+{% set _ = links.append({'id': 'vps' ~ loop.index, 'group': 'Nuvem' if l.name == 'OpenRouter' else 'VPS',
+                         'name': 'Acervo' if l.name == 'Acervo de estáticos' else l.name, 'desc': k[1], 'url': l.href,
+                         'icon': k[0], 'source': '', 'monitor': l.monitor | default(true)}) %}
+{% endfor %}
+{{ links | to_json }}

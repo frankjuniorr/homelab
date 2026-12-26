@@ -96,6 +96,10 @@ k8s-calm: secrets-encrypt
 k8s-garage-console: secrets-encrypt
     cd stacks && {{ansible_cmd}} k8s-garage-console.yaml
 
+# Gera e sela a conexão do Postgres e os links iniciais da Startpage em k8s/startpage/secrets.sealed.yaml
+k8s-startpage: secrets-encrypt
+    cd stacks && {{ansible_cmd}} k8s-startpage.yaml
+
 # Gera e sela o ambiente do Wiki.js (Postgres e conta admin inicial) em k8s/wikijs/secrets.sealed.yaml
 k8s-wikijs: secrets-encrypt
     cd stacks && {{ansible_cmd}} k8s-wikijs.yaml
@@ -230,6 +234,7 @@ urls:
     printf "%-16s %s\n" "CALM"           "https://calm.$domain"
     printf "%-16s %s\n" "Garage Console" "https://garage.$domain"
     printf "%-16s %s\n" "Kestra"         "https://kestra.$domain"
+    printf "%-16s %s\n" "Startpage" "https://home.$domain"
     printf "%-16s %s\n" "Home Assistant" "https://ha.$domain"
 
 # TUI interativa para revisar/aprovar/mergear PRs (requer gum)

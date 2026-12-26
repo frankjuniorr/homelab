@@ -1,0 +1,26 @@
+# Seals the database connection and the initial links of the Startpage (k8s/startpage/secrets.sealed.yaml).
+# The links only seed an empty database; afterwards they are edited on the page. Run with `just k8s-startpage`.
+- name: "Seal the Startpage secrets for the cluster"
+  hosts: localhost
+  gather_facts: false
+  tasks:
+    - name: "Assert that the database password is defined and not empty"
+      ansible.builtin.assert:
+        that: vault_postgres_startpage_password | default('') | length > 0
+        fail_msg: "Required variable 'vault_postgres_startpage_password' is missing or empty (add it with: just secrets-edit stacks)"
+        quiet: true
+      no_log: true
+
+    - name: "Seal and write the secrets"
+      ansible.builtin.include_tasks: tasks/seal-secrets.yml
+      vars:
+        seal_namespace: startpage
+        seal_recipe: k8s-startpage
+        seal_out_file: "{{ playbook_dir }}/../k8s/startpage/secrets.sealed.yaml"
+        seal_secrets:
+          - name: startpage-env
+            data:
+              STARTPAGE_DATABASE_URL: "postgres://startpage:{{ vault_postgres_startpage_password | urlencode | replace('/', '%2F') }}@{{ netuno_ip }}:{{ postgres_port }}/startpage"
+          - name: startpage-seed
+            data:
+              links.json: "{{ lookup('ansible.builtin.template', 'templates/startpage-links.json.j2') | from_yaml | to_json }}"

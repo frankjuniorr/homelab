@@ -74,7 +74,7 @@ glances_container_port: 61208   # port inside the container
 
 # PostgreSQL — central server for the apps on the Kubernetes cluster (only the nodes may connect)
 postgres_port: 5432
-postgres_app_databases: [atuin, calm, wikijs, kestra]   # one database + user per app; each needs <NAME>_DB_PASSWORD in the stack env
+postgres_app_databases: [atuin, calm, wikijs, kestra, startpage]   # one database + user per app; each needs <NAME>_DB_PASSWORD in the stack env
 postgres_dump_time: "0230"   # HHMM local time of the daily dump (vzdump 03:00, Duplicati 04:00)
 postgres_dump_keep: 7        # number of daily dumps kept in /opt/stacks/postgres/backup
 
@@ -137,7 +137,7 @@ docker_stacks:
     enabled: "{{ postgres_enabled }}"
     data_dirs: [data, conf, backup]
     data_owner: "999"   # postgres uid in the image (server and maint container)
-    required_vars: [vault_postgres_superuser_password, vault_postgres_atuin_password, vault_postgres_calm_password, vault_postgres_wikijs_password, vault_postgres_provisioner_password, vault_postgres_kestra_password]
+    required_vars: [vault_postgres_superuser_password, vault_postgres_atuin_password, vault_postgres_calm_password, vault_postgres_wikijs_password, vault_postgres_provisioner_password, vault_postgres_kestra_password, vault_postgres_startpage_password]
     env:
       POSTGRES_PASSWORD: "{{ vault_postgres_superuser_password }}"
       ATUIN_DB_PASSWORD: "{{ vault_postgres_atuin_password }}"
@@ -145,6 +145,7 @@ docker_stacks:
       WIKIJS_DB_PASSWORD: "{{ vault_postgres_wikijs_password }}"
       KESTRA_DB_PASSWORD: "{{ vault_postgres_kestra_password }}"
       PROVISIONER_DB_PASSWORD: "{{ vault_postgres_provisioner_password }}"
+      STARTPAGE_DB_PASSWORD: "{{ vault_postgres_startpage_password }}"
     managed_templates:
       - { src: pg_hba.conf.j2, dest: conf/pg_hba.conf }
   - name: garage

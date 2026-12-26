@@ -153,6 +153,15 @@
         showStats: true
         podSelector: app.kubernetes.io/name=wikijs
         siteMonitor: https://wiki.{{ homelab_domain }}/_live
+    - Startpage:
+        href: https://home.{{ homelab_domain }}
+        description: Browser start page
+        icon: mdi-home-variant
+        namespace: startpage
+        app: startpage
+        showStats: true
+        podSelector: app.kubernetes.io/name=startpage
+        siteMonitor: https://home.{{ homelab_domain }}/web-healthz
     - Envoy Gateway:
         description: HTTPS entry point
         icon: mdi-gate
