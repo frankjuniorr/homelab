@@ -2,7 +2,8 @@
 #   garage  S3 API published on {{ netuno_ip }}:{{ garage_port }}; only the cluster nodes get through (host rules in
 #           /usr/local/sbin/garage-port-firewall). `--single-node --default-bucket` creates the layout, the
 #           access key and the bucket from the GARAGE_DEFAULT_* variables; it is safe to run on every start.
-#           Admin API: not configured. RPC: loopback inside the container.
+#           Admin API on {{ garage_admin_port }} (token in .env), for the Garage Console on the cluster; same host rules.
+#           RPC: loopback inside the container.
 #   backup  daily at {{ garage_backup_time[:2] }}:{{ garage_backup_time[2:] }} mirrors the bucket into ./backup/{{ garage_bucket }}. Objects deleted or
 #           overwritten in the bucket are moved to ./backup/deleted/<date> and kept {{ garage_backup_keep_days }} days. It refuses to
 #           mirror an empty bucket over a non-empty mirror. Duplicati ships ./backup off-site (never data/ or meta/);
@@ -17,12 +18,14 @@ services:
       TZ: {{ docker_timezone }}
       GARAGE_CONFIG_FILE: /etc/garage/garage.toml
       GARAGE_RPC_SECRET: ${GARAGE_RPC_SECRET}
+      GARAGE_ADMIN_TOKEN: ${GARAGE_ADMIN_TOKEN}
       GARAGE_DEFAULT_ACCESS_KEY: ${GARAGE_DEFAULT_ACCESS_KEY}
       GARAGE_DEFAULT_SECRET_KEY: ${GARAGE_DEFAULT_SECRET_KEY}
       GARAGE_DEFAULT_BUCKET: {{ garage_bucket }}
     ports:
       - "{{ netuno_ip }}:{{ garage_port }}:3900"
       - "{{ netuno_ip }}:{{ garage_web_port }}:3902"
+      - "{{ netuno_ip }}:{{ garage_admin_port }}:3903"
     volumes:
       - ./conf:/etc/garage:ro
       - ./meta:/var/lib/garage/meta

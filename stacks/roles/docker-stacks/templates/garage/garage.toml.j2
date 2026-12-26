@@ -1,5 +1,5 @@
 # Managed by Ansible (homelab/stacks, stack garage) — do not edit by hand.
-# No secrets here: the RPC secret and the access key come from the environment (.env).
+# No secrets here: the RPC secret, the admin token and the access key come from the environment (.env).
 metadata_dir = "/var/lib/garage/meta"
 data_dir = "/var/lib/garage/data"
 
@@ -22,3 +22,7 @@ api_bind_addr = "0.0.0.0:3900"
 bind_addr = "0.0.0.0:3902"
 root_domain = ".{{ homelab_domain }}"
 index = "index.html"
+
+# Buckets, keys and cluster status for the Garage Console; the token is GARAGE_ADMIN_TOKEN.
+[admin]
+api_bind_addr = "0.0.0.0:3903"

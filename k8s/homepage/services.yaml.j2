@@ -126,6 +126,15 @@
         showStats: true
         podSelector: app.kubernetes.io/name=calm
         siteMonitor: https://calm.{{ homelab_domain }}/healthz
+    - Garage Console:
+        href: https://garage.{{ homelab_domain }}
+        description: S3 buckets and keys
+        icon: https://garage.{{ homelab_domain }}/logo.webp
+        namespace: garage-console
+        app: garage-console
+        showStats: true
+        podSelector: app.kubernetes.io/name=garage-console
+        siteMonitor: https://garage.{{ homelab_domain }}/healthz
     - Wiki.js:
         href: https://wiki.{{ homelab_domain }}
         description: Homelab documentation
