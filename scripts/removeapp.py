@@ -1,15 +1,15 @@
 #!/usr/bin/env python3
 """Phases of the "remove app" Kestra flow (k8s/kestra/flows/remove-app.yaml).
 
-check -> disable_pr -> [approval in Kestra] -> disable -> purge -> repository
+check -> disable_pr -> [approval in Kestra] -> disable -> purge -> unregister -> repository
 `disable` takes the app off the cluster and keeps its data; `delete` mode also destroys database, bucket, key and
 1Password item. Only apps listed in apps.yaml can be removed. Inputs come from REMOVE_* variables.
 """
-import os, pathlib, sys, tempfile, time
+import datetime, json, os, pathlib, sys, tempfile, time
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import newapp
-from newapp import BOT, CODE, OWNER, REPO, api, clone, fail, github, out, run, secret
+from newapp import BOT, CODE, MARK, OWNER, REPO, WIKI, api, clone, fail, github, http, out, run, secret
 
 NAME = os.environ.get("REMOVE_NAME", "")
 MODE = os.environ.get("REMOVE_MODE", "disable")
@@ -55,6 +55,27 @@ def merge(env, url):
         print(f"merged {url}")
 
 
+def wiki_pages(key):
+    """(path, page, made by create-app) of the pages register creates that exist."""
+    found = []
+    for path in newapp.wiki_paths(NAME):
+        result = newapp.wiki_tool(key, "get_page", {"path": path})
+        if result.get("isError"):
+            continue
+        text = "".join(c.get("text", "") for c in result["content"])
+        found.append((path, json.loads(result["content"][0]["text"]), MARK.format("a") in text))
+    return found
+
+
+def plane_project(base, key):
+    """The app's Plane project made by create-app, or None."""
+    identifier = "".join(c for c in NAME.upper() if c.isalnum())[:10]
+    for p in http(f"{base}/projects/", key)["results"]:
+        if p["identifier"] == identifier and MARK.format("o") in (p.get("description") or ""):
+            return p
+    return None
+
+
 def check():
     if MODE not in ("disable", "delete"):
         fail("mode: disable or delete")
@@ -68,6 +89,13 @@ def check():
             fail("to delete, type the app name in the confirmation field")
         data = [x for x, on in (("database", app.get("database")), ("bucket", app.get("bucket"))) if on]
         print(f"DELETE will destroy: {', '.join(data) or 'no data'}; repository: {'yes' if DELETE_REPOSITORY else 'kept'}")
+        for path, _, ours in wiki_pages(newapp.wiki_key()):
+            print(f"wiki page {path}: {'will be deleted' if ours else 'kept (not made by create-app)'}")
+        base, key, _ = newapp.plane()
+        project = plane_project(base, key)
+        if project:
+            cards = http(f"{base}/projects/{project['id']}/issues/?per_page=100", key).get("total_count", "?")
+            print(f"plane project '{project['name']}': will be DELETED with its {cards} card(s)")
     else:
         print("DISABLE takes the app off the cluster and keeps its data")
 
@@ -108,6 +136,47 @@ def purge():
     out(pull_request=url)
 
 
+def unregister():
+    """The opposite of create-app's register: Plane project and wiki pages."""
+    today = datetime.date.today().isoformat()
+    auth = newapp.wiki_key()
+    pages = wiki_pages(auth)
+    if MODE == "delete" and pages:
+        site = http(f"{WIKI}/_api/sites/current", auth)["id"]
+    for path, page, ours in pages:
+        if not ours:
+            print(f"wiki: {path} kept (not made by create-app)")
+        elif MODE == "delete":
+            http(f"{WIKI}/_api/sites/{site}/pages/{page['id']}", auth, method="DELETE")
+            print(f"wiki: {path} deleted")
+        else:
+            mark = f"Página {MARK.format('a')}."
+            result = newapp.wiki_tool(auth, "update_page", {
+                "path": path, "baseVersionId": page["versionId"], "reason": "App desativado pelo flow remove-app.",
+                "edits": [{"oldText": mark, "newText": f"{mark}\n> **App desativado em {today}.**"}]})
+            print(f"wiki: {path} " + ("not marked: " + result["content"][0]["text"][:200] if result.get("isError") else "marked as disabled"))
+
+    base, key, item = newapp.plane()
+    project = plane_project(base, key)
+    if not project:
+        print("plane: no project made by create-app")
+    elif MODE == "delete":
+        http(f"{base}/projects/{project['id']}/", key, method="DELETE")
+        print(f"plane: project '{project['name']}' deleted")
+    else:
+        http(f"{base}/projects/{project['id']}/archive/", key, method="POST")
+        print(f"plane: project '{project['name']}' archived")
+    if MODE == "delete":   # the card stays as history, cancelled
+        homelab = next(p for p in http(f"{base}/projects/", key)["results"] if p["identifier"] == item("board"))["id"]
+        issues = http(f"{base}/projects/{homelab}/issues/?per_page=100&order_by=-created_at", key)["results"]
+        states = http(f"{base}/projects/{homelab}/states/", key)["results"]
+        for issue in issues:
+            if issue["name"] == f"Novo app: {NAME}":
+                http(f"{base}/projects/{homelab}/issues/{issue['id']}/", key,
+                     {"state": next(s["id"] for s in states if s["group"] == "cancelled")}, method="PATCH")
+                print("plane: 'new app' card cancelled")
+
+
 def repository():
     if MODE != "delete" or not DELETE_REPOSITORY:
         print("repository kept")
@@ -123,11 +192,10 @@ def repository():
         fail(f"{full} was not generated from a template: delete it by hand if that is really wanted")
     api(env, f"repos/{full}", "DELETE")
     print(f"repository {full} deleted (its image in ghcr.io stays: delete the package by hand)")
-    print("Also by hand: the wiki pages and the Plane project of the app.")
 
 
 if __name__ == "__main__":
-    phases = {f.__name__: f for f in (check, disable_pr, disable, purge, repository)}
+    phases = {f.__name__: f for f in (check, disable_pr, disable, purge, unregister, repository)}
     if len(sys.argv) != 2 or sys.argv[1] not in phases:
         fail(f"usage: removeapp.py {'|'.join(phases)}")
     phases[sys.argv[1]]()
