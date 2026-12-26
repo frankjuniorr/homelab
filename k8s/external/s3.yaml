@@ -1,0 +1,30 @@
+# S3 API of the Garage on netuno, for temporary links opened in the browser and for apps outside the cluster.
+# Every request is still signed with an access key. netuno-host is an AdGuard rewrite, as in assets.yaml.
+apiVersion: gateway.envoyproxy.io/v1alpha1
+kind: Backend
+metadata:
+  name: s3
+spec:
+  endpoints:
+    - fqdn:
+        hostname: netuno-host.frank.lab.io
+        port: 3900
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: s3
+spec:
+  parentRefs:
+    - name: homelab
+      namespace: gateway
+      sectionName: https
+  hostnames:
+    - "s3.frank.lab.io"
+  rules:
+    - backendRefs:
+        - group: gateway.envoyproxy.io
+          kind: Backend
+          name: s3
+      timeouts:
+        request: 3600s   # large objects

@@ -92,6 +92,10 @@ k8s-atuin: secrets-encrypt
 k8s-calm: secrets-encrypt
     cd stacks && {{ansible_cmd}} k8s-calm.yaml
 
+# Gera e sela o login e as conexões do Garage Console em k8s/garage-console/secrets.sealed.yaml
+k8s-garage-console: secrets-encrypt
+    cd stacks && {{ansible_cmd}} k8s-garage-console.yaml
+
 # Gera e sela o ambiente do Wiki.js (Postgres e conta admin inicial) em k8s/wikijs/secrets.sealed.yaml
 k8s-wikijs: secrets-encrypt
     cd stacks && {{ansible_cmd}} k8s-wikijs.yaml
@@ -220,6 +224,7 @@ urls:
     printf "%-16s %s\n" "Atuin (sync)"   "https://atuin.$domain"
     printf "%-16s %s\n" "Argo CD"        "https://argocd.$domain"
     printf "%-16s %s\n" "CALM"           "https://calm.$domain"
+    printf "%-16s %s\n" "Garage Console" "https://garage.$domain"
     printf "%-16s %s\n" "Home Assistant" "https://ha.$domain"
 
 # TUI interativa para revisar/aprovar/mergear PRs (requer gum)

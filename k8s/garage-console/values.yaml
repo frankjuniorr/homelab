@@ -1,0 +1,51 @@
+# Garage Console on the cluster. Stateless: everything lives in the Garage of netuno. Login, admin token and
+# the internal addresses are sealed in secrets.sealed.yaml (`just k8s-garage-console`).
+
+image:
+  api:
+    repository: ghcr.io/frankjuniorr/garage-console-api
+  web:
+    repository: ghcr.io/frankjuniorr/garage-console-web
+  tag: "0.1.0"   # both images; bumped by the Garage Console release workflow
+  pullPolicy: IfNotPresent
+
+# Changing a name also means updating `cluster_dns_names` (stacks.yml), the Homepage card and k8s/external.
+hostname: garage.frank.lab.io
+s3:
+  publicUrl: https://s3.frank.lab.io   # k8s/external/s3.yaml
+  region: garage
+# Buckets published as websites that have a route ("bucket=url,…"), shown in the interface.
+sites: assets=https://assets.frank.lab.io
+replicationFactor: 1
+
+gateway:
+  name: homelab
+  namespace: gateway
+  sectionName: https
+  requestTimeout: 3600s   # Envoy's default (15s) would cut uploads
+
+secretName: garage-console-env   # Secret created from secrets.sealed.yaml
+
+timezone: America/Recife
+clusterDomain: cluster.local
+
+api:
+  replicas: 1   # the login throttle and the S3 key cache live in memory
+  resources:
+    requests:
+      cpu: 10m
+      memory: 32Mi
+    limits:
+      memory: 256Mi   # uploads of unknown size are buffered in 16 MB parts
+
+web:
+  replicas: 1
+  # nginx resolves the api Service with this DNS server and ignores search domains (hence the FQDN upstream).
+  resolver: kube-dns.kube-system.svc.cluster.local
+  resources:
+    requests:
+      cpu: 10m
+      memory: 16Mi
+    limits:
+      memory: 128Mi
+  tmpSizeLimit: 64Mi   # uploads are streamed, not buffered

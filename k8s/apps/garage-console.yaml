@@ -1,0 +1,26 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: garage-console
+  namespace: argocd
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/frankjuniorr/homelab.git
+    targetRevision: main
+    path: k8s/garage-console
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: garage-console
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    retry:
+      limit: 10
+      backoff:
+        duration: 15s
+        factor: 2
+        maxDuration: 3m
+    syncOptions:
+      - CreateNamespace=true

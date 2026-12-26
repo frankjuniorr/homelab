@@ -1,0 +1,30 @@
+# Seals the login and the Garage connections of the Garage Console (k8s/garage-console/secrets.sealed.yaml).
+# Run with `just k8s-garage-console`.
+- name: "Seal the Garage Console secrets for the cluster"
+  hosts: localhost
+  gather_facts: false
+  tasks:
+    - name: "Assert that every required secret is defined and not empty"
+      ansible.builtin.assert:
+        that:
+          - lookup('ansible.builtin.vars', item, default='') | length > 0
+        fail_msg: "Required variable '{{ item }}' is missing or empty (add it with: just secrets-edit stacks)"
+        quiet: true
+      loop: [vault_garage_admin_token, vault_garage_console_password, vault_garage_console_session_secret]
+      no_log: true
+
+    - name: "Seal and write the secrets"
+      ansible.builtin.include_tasks: tasks/seal-secrets.yml
+      vars:
+        seal_namespace: garage-console
+        seal_recipe: k8s-garage-console
+        seal_out_file: "{{ playbook_dir }}/../k8s/garage-console/secrets.sealed.yaml"
+        seal_secrets:
+          - name: garage-console-env
+            data:
+              GC_ADMIN_URL: "http://{{ netuno_ip }}:{{ garage_admin_port }}"
+              GC_ADMIN_TOKEN: "{{ vault_garage_admin_token }}"
+              GC_S3_URL: "http://{{ netuno_ip }}:{{ garage_port }}"
+              GC_USER: "{{ garage_console_user }}"
+              GC_PASSWORD: "{{ vault_garage_console_password }}"
+              GC_SESSION_SECRET: "{{ vault_garage_console_session_secret }}"

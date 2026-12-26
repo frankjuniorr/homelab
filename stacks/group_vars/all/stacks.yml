@@ -51,7 +51,7 @@ kubeseal_image: docker.io/bitnami/sealed-secrets-kubeseal:0.41.2   # seals clust
 
 # Names already served by the Kubernetes cluster: AdGuard rewrites them to the gateway instead of netuno
 cluster_gateway_ip: 192.168.1.240
-cluster_dns_names: [homepage, atuin, argocd, calm, wiki, glances, duplicati, adguard, proxmox, ha, assets]
+cluster_dns_names: [homepage, atuin, argocd, calm, wiki, glances, duplicati, adguard, proxmox, ha, assets, s3, garage]
 
 # LAN hosts behind the cluster gateway (k8s/external): AdGuard rewrites these names to them, so the
 # manifests in the public repo carry no address from the inventory.
@@ -82,11 +82,15 @@ postgres_dump_keep: 7        # number of daily dumps kept in /opt/stacks/postgre
 garage_port: 3900
 garage_region: garage
 garage_bucket: calm
+garage_admin_port: 3903         # admin API, used by the Garage Console on the cluster (only the nodes may connect)
 garage_web_port: 3902           # anonymous read-only web endpoint, https://assets.<domain> (k8s/external/assets.yaml)
 garage_assets_bucket: assets    # public bucket (logos and other images used by the apps): never put anything private in it
 garage_uid: "10002"             # server and backup sidecar
 garage_backup_time: "0230"      # HHMM local time of the daily bucket mirror (vzdump 03:00, Duplicati 04:00)
 garage_backup_keep_days: 30     # days that deleted/overwritten objects are kept in /opt/stacks/garage/backup/deleted
+
+# Garage Console (user app, on the cluster: k8s/garage-console). Password and session secret are in vault.yml.
+garage_console_user: admin
 
 # CALM — collections catalog (user app). web bound to 127.0.0.1; reached through Caddy. The api has no published port.
 calm_ui_port: 8090
@@ -145,15 +149,16 @@ docker_stacks:
     enabled: "{{ garage_enabled }}"
     data_dirs: [conf, meta, data, backup]
     data_owner: "{{ garage_uid }}"
-    required_vars: [vault_garage_rpc_secret, vault_garage_calm_access_key, vault_garage_calm_secret_key]
+    required_vars: [vault_garage_rpc_secret, vault_garage_admin_token, vault_garage_calm_access_key, vault_garage_calm_secret_key]
     env:
       GARAGE_RPC_SECRET: "{{ vault_garage_rpc_secret }}"
+      GARAGE_ADMIN_TOKEN: "{{ vault_garage_admin_token }}"
       GARAGE_DEFAULT_ACCESS_KEY: "{{ vault_garage_calm_access_key }}"
       GARAGE_DEFAULT_SECRET_KEY: "{{ vault_garage_calm_secret_key }}"
     managed_templates:
       - { src: garage.toml.j2, dest: conf/garage.toml }
     firewall:   # published port reachable only from these addresses (role docker-stacks)
-      ports: ["{{ garage_port }}", "{{ garage_web_port }}"]
+      ports: ["{{ garage_port }}", "{{ garage_web_port }}", "{{ garage_admin_port }}"]
       sources: "{{ groups['k8s_hosts'] | map('extract', hostvars, 'ansible_host') | list }}"
   - name: calm
     enabled: "{{ calm_enabled }}"

@@ -1,0 +1,5 @@
+apiVersion: v2
+name: garage-console
+description: Garage Console — web interface and API for the Garage (S3) on netuno.
+type: application
+version: 0.1.0   # chart version; the app version is `image.tag` in values.yaml
