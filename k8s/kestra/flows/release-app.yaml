@@ -53,6 +53,15 @@ tasks:
         git clone -q https://github.com/frankjuniorr/homelab.git code
         git -C code checkout -q __REVISION__
         python3 code/scripts/releaseapp.py pull_request
+  - id: waiting_for_you
+    type: io.kestra.plugin.core.log.Log
+    runIf: "{{ outputs.pull_request.vars.pull_request != '' }}"
+    message: |
+      ⏸️  Esperando você aprovar o pull request que publica "{{ inputs.name }}" {{ inputs.version }}:
+      {{ outputs.pull_request.vars.pull_request }}
+      
+      Revise o PR e clique em Resume: o merge publica o app no cluster.
+      Para desistir: Kill nesta execução e feche o PR.
   - id: review
     type: io.kestra.plugin.core.flow.Pause
     runIf: "{{ outputs.pull_request.vars.pull_request != '' }}"

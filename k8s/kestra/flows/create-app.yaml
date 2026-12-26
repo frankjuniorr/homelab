@@ -80,6 +80,14 @@ tasks:
         git clone -q https://github.com/frankjuniorr/homelab.git code
         git -C code checkout -q __REVISION__
         python3 code/scripts/newapp.py chart
+  - id: waiting_for_you
+    type: io.kestra.plugin.core.log.Log
+    message: |
+      ⏸️  Esperando você aprovar o pull request do app "{{ inputs.name }}":
+      {{ outputs.pull_request.vars.pull_request != '' ? outputs.pull_request.vars.pull_request : '(nada para juntar: o homelab já tem este app)' }}
+      
+      Revise o PR e clique em Resume: o merge é feito e a wiki e o Plane são criados.
+      Para desistir: Kill nesta execução e feche o PR.
   - id: review
     type: io.kestra.plugin.core.flow.Pause
     description: Review the pull request (link in the logs of pull_request), then Resume to merge.
