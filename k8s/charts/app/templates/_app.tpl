@@ -95,6 +95,16 @@ apiVersion: gateway.networking.k8s.io/v1
 kind: HTTPRoute
 metadata:
   name: {{ .Release.Name }}
+  {{- with .Values.homepage }}
+  annotations:   # Homepage discovers the card from here
+    gethomepage.dev/enabled: "true"
+    gethomepage.dev/group: Cluster
+    gethomepage.dev/name: {{ .name | quote }}
+    gethomepage.dev/description: {{ .description | default "" | quote }}
+    gethomepage.dev/icon: {{ .icon | default "mdi-application" | quote }}
+    gethomepage.dev/href: "https://{{ $.Values.hostname }}"
+    gethomepage.dev/pod-selector: "app.kubernetes.io/name={{ $.Chart.Name }}"
+  {{- end }}
 spec:
   parentRefs:
     - name: homelab

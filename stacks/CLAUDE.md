@@ -54,6 +54,17 @@ Web and terminal interfaces for the Garage, from the [garage-console](https://gi
 - **Backup:** buckets created through the console are mirrored automatically (see the `garage` stack); a new one is picked up within the hour and copied at the next 02:30 run.
 - Version: `image.tag` in `values.yaml`, bumped by the release workflow of the app repo.
 
+## Apps from `apps.yaml`
+
+`scripts/app.py` (`just app-new | app-disable | app-purge`) generates `k8s/<name>/` and `k8s/apps/<name>.yaml` from `apps.yaml`; do not edit those files by hand (only `image.tag` survives a new run).
+
+- Credentials: 1Password, vault "Homelab | Kestra", item `app <name>`. Nothing goes to the Ansible vault.
+- Database: role and database `<name>`, created over SQL as `provisioner` (no PostgreSQL restart). It exists only on the server: after a rebuild, run `just app-new <name>` again before restoring the dump.
+- Bucket: bucket `<name>` with its own key; mirrored like every bucket.
+- PostgreSQL and the Garage admin API accept only the cluster nodes, so the commands run through the Kestra pod.
+- The card in the Homepage comes from the HTTPRoute annotations; the wildcard DNS already resolves the name.
+- `app-purge` needs the app disabled and merged; it writes a final dump to `~/homelab-purged/`.
+
 ## Kestra (on the cluster)
 
 Operations flows. Helm chart in `k8s/kestra/` (Argo CD app `k8s/apps/kestra.yaml`), `https://kestra.<domain>`, database `kestra` of the `postgres` stack, no volume (execution files are lost on restart).

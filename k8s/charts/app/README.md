@@ -35,6 +35,7 @@ resources:
 # healthPath: /healthz  # readiness and liveness
 # replicas: 1
 # env: {NAME: value}
+# homepage: {name: App, description: "…", icon: mdi-application}   # card in the Homepage
 # secretName: <app>-env # Secret loaded as environment; ship it as a SealedSecret in the app chart
 ```
 
