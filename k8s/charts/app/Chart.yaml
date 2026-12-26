@@ -1,0 +1,5 @@
+apiVersion: v2
+name: app
+description: Shared templates of a stateless web app on the cluster (one container, one hostname behind the gateway).
+type: library
+version: 0.1.0
