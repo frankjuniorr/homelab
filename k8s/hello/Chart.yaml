@@ -1,0 +1,8 @@
+apiVersion: v2
+name: hello
+description: Example app of the new-app building blocks (library chart + go-app-template image).
+version: 0.1.0
+dependencies:
+  - name: app
+    version: 0.1.0
+    repository: file://../charts/app

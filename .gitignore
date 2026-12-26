@@ -235,3 +235,7 @@ terraform.rc
 # Local values of cloud/ (public repo) and saved plans
 cloud/backend.hcl
 *tfplan*
+
+# Output of `helm dependency build` (Argo CD builds the local dependencies itself)
+k8s/*/charts/*.tgz
+k8s/*/Chart.lock
