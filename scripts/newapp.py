@@ -235,9 +235,10 @@ def merge():
 
 # --- Plane and Wiki.js -------------------------------------------------------------------------------------------
 def http(url, key_header, body=None, method=None):
-    req = urllib.request.Request(url, data=json.dumps(body).encode() if body else None, method=method, headers={
-        **key_header, "Content-Type": "application/json", "Accept": "application/json, text/event-stream",
-        "User-Agent": "homelab-kestra"})
+    headers = {**key_header, "Accept": "application/json, text/event-stream", "User-Agent": "homelab-kestra"}
+    if body:   # Wiki.js answers 400 to a JSON content type with an empty body (DELETE)
+        headers["Content-Type"] = "application/json"
+    req = urllib.request.Request(url, data=json.dumps(body).encode() if body else None, method=method, headers=headers)
     with urllib.request.urlopen(req, timeout=60) as response:
         raw = response.read()
         return json.loads(raw) if raw else {}

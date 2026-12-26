@@ -24,6 +24,11 @@ def entry(work):
     return (yaml.safe_load((work / "apps.yaml").read_text()) or {}).get("apps", {}).get(NAME)
 
 
+def listed(env):
+    with tempfile.TemporaryDirectory() as tmp:
+        return entry(clone(env, REPO, pathlib.Path(tmp) / "homelab")) is not None
+
+
 def engine_env(work, **extra):
     return dict(os.environ, APP_ROOT=str(work), APP_IN_CLUSTER="1", HOMELAB_DOMAIN=newapp.DOMAIN, **extra)
 
@@ -83,7 +88,13 @@ def check():
     with tempfile.TemporaryDirectory() as tmp:
         app = entry(clone(env, REPO, pathlib.Path(tmp) / "homelab"))
     if app is None:
-        fail(f"{NAME} is not in apps.yaml: only apps created from it can be removed")
+        # a delete that failed half way: the app already left apps.yaml, what create-app marked is still to be removed
+        if MODE != "delete" or not (any(ours for _, _, ours in wiki_pages(newapp.wiki_key()))
+                                    or plane_project(*newapp.plane()[:2])
+                                    or (DELETE_REPOSITORY and api(env, f"repos/{OWNER}/{NAME}", missing_ok=True))):
+            fail(f"{NAME} is not in apps.yaml: only apps created from it can be removed")
+        print(f"{NAME} already left apps.yaml: finishing the removal of what is left")
+        app = {}
     if MODE == "delete":
         if CONFIRM != NAME:
             fail("to delete, type the app name in the confirmation field")
@@ -102,6 +113,9 @@ def check():
 
 def disable_pr():
     env = github()
+    if not listed(env):
+        print(f"{NAME} is not in apps.yaml anymore: nothing to disable")
+        return out(pull_request="")
     with tempfile.TemporaryDirectory() as tmp:
         url = branch_with(env, tmp, f"app/{NAME}-disable", ["disable", NAME], f"🔧 chore: disable the {NAME} app",
                           f"Takes {NAME} off the cluster; its data is kept. Opened by the Kestra flow remove-app.")
@@ -127,6 +141,9 @@ def purge():
         print("mode disable: data kept")
         return out(pull_request="")
     env = github()
+    if not listed(env):
+        print(f"{NAME} is not in apps.yaml anymore: data already removed")
+        return out(pull_request="")
     final = pathlib.Path.cwd() / "purged"   # kept as an output file of the execution
     with tempfile.TemporaryDirectory() as tmp:
         url = branch_with(env, tmp, f"app/{NAME}-purge", ["purge", NAME, "--confirm", CONFIRM],

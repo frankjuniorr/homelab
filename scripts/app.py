@@ -348,7 +348,8 @@ def purge(args):
     (ROOT / f"k8s/apps/{name}.yaml").unlink(missing_ok=True)
     del apps[name]
     save(apps)
-    if run(kubectl("delete", "namespace", name, "--ignore-not-found"), check=False).returncode:   # CreateNamespace leaves it behind
+    if run(kubectl("get", "namespace", name), check=False).returncode == 0 and \
+            run(kubectl("delete", "namespace", name, "--ignore-not-found"), check=False).returncode:   # CreateNamespace leaves it behind
         print(f"note: could not delete the namespace {name}")
     print(f"{name}: purged. Commit the removal.")
 
