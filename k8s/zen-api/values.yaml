@@ -10,4 +10,10 @@ resources:
   limits:
     cpu: 500m
     memory: 256Mi
+env:
+  HA_URL: https://ha.frank.lab.io
+  CALM_URL: https://calm.frank.lab.io
 pullSecretName: ghcr-pull
+secretName: zen-api-env
+podAnnotations:
+  checksum/env: 49a88504a16570d6

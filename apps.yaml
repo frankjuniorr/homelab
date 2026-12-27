@@ -17,6 +17,21 @@ apps:
     private: true
     frontend: false
     published: false
+    env:
+      HA_URL: https://ha.frank.lab.io
+      CALM_URL: https://calm.frank.lab.io
+    secrets:
+      ZEN_API_TOKEN:
+        generate: true
+      HA_TOKEN:
+        item: Zen API - Home Assistant
+        field: credential
+      ANTHROPIC_API_KEY:
+        item: Zen API - Anthropic
+        field: credential
+      ZEN_CA_PEM:
+        item: Homelab - Root CA
+        field: certificate
   gauss:
     title: GAUSS
     description: 'Guia Anual Unificado de Solenidades e Suspensões: feriados, calendário
