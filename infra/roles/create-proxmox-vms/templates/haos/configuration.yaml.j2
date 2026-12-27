@@ -40,6 +40,15 @@ rest_command:
       Authorization: !secret zen_api_authorization
     verify_ssl: false
     timeout: 60
+  zen_calm_pergunta:
+    url: "https://zen-api.{{ haos_homelab_domain }}/api/calm/pergunta"
+    method: post
+    headers:
+      Authorization: !secret zen_api_authorization
+    content_type: "application/json"
+    payload: "{% raw %}{{ {'pergunta': pergunta} | to_json }}{% endraw %}"
+    verify_ssl: false
+    timeout: 60
   zen_pergunta:
     url: "https://zen-api.{{ haos_homelab_domain }}/api/pergunta"
     method: post
@@ -61,6 +70,20 @@ shell_command:
 {% endif %}
 # Read-only sensors: the holidays (GAUSS, through the Zen API) and, one request for the three of them, the
 # "Vinil" dashboard view.
+# The answer to "Pergunta ao CALM" is too long for a state: it lives in attributes, filled by an event
+template:
+  - trigger:
+      - trigger: event
+        event_type: zen_calm_resposta
+    sensor:
+      - name: "CALM resposta"
+        unique_id: calm_resposta
+        state: "{% raw %}{{ now().isoformat() }}{% endraw %}"
+        attributes:
+          pergunta: "{% raw %}{{ trigger.event.data.pergunta }}{% endraw %}"
+          resposta: "{% raw %}{{ trigger.event.data.resposta }}{% endraw %}"
+          itens: "{% raw %}{{ trigger.event.data.itens }}{% endraw %}"
+
 rest:
   - resource: "https://zen-api.{{ haos_homelab_domain }}/api/feriados"
     headers:
