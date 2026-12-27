@@ -28,6 +28,8 @@ DESCRIPTION = os.environ.get("NEWAPP_DESCRIPTION", "")
 TEMPLATE = os.environ.get("NEWAPP_TEMPLATE", "")
 DATABASE = os.environ.get("NEWAPP_DATABASE") == "true"
 BUCKET = os.environ.get("NEWAPP_BUCKET") == "true"
+PRIVATE = os.environ.get("NEWAPP_PRIVATE") == "true"
+PULL_ITEM = "GitHub - GHCR pull"   # classic token with read:packages, to pull private images
 
 
 def fail(message):
@@ -106,6 +108,10 @@ def check():
     repo = api(env, f"repos/{OWNER}/{NAME}", missing_ok=True)
     if repo and (repo.get("template_repository") or {}).get("name") != TEMPLATE:
         fail(f"the repository {OWNER}/{NAME} already exists and did not come from {TEMPLATE}")
+    if repo and repo["private"] != PRIVATE:
+        fail(f"the repository {OWNER}/{NAME} already exists and is {'private' if repo['private'] else 'public'}")
+    if PRIVATE:
+        secret(PULL_ITEM)
     with tempfile.TemporaryDirectory() as tmp:
         work = clone(env, REPO, pathlib.Path(tmp) / "homelab")
         if (work / f"k8s/{NAME}").exists() and not app_listed(env, work):
@@ -121,7 +127,7 @@ def repo():
     full = f"{OWNER}/{NAME}"
     if api(env, f"repos/{full}", missing_ok=True) is None:
         api(env, f"repos/{OWNER}/{TEMPLATE}/generate", "POST",
-            {"owner": OWNER, "name": NAME, "description": DESCRIPTION[:300], "private": False})
+            {"owner": OWNER, "name": NAME, "description": DESCRIPTION[:300], "private": PRIVATE})
         print(f"repository {full} created from {TEMPLATE}")
     for _ in range(30):   # the content of a generated repository arrives a few seconds later
         if api(env, f"repos/{full}/git/ref/heads/main", missing_ok=True):
@@ -175,12 +181,16 @@ def release():
         time.sleep(15)
     else:
         fail("the release did not finish in 25 minutes")
-    token = run(["curl", "-sS", f"https://ghcr.io/token?scope=repository:{full}:pull"]).stdout
+    # a private image is checked with the same token the cluster pulls it with
+    private = api(env, f"repos/{full}")["private"]
+    login = f'user = "{OWNER}:{secret(PULL_ITEM)}"\n' if private else ""
+    token = run(["curl", "-sS", "-K", "-", f"https://ghcr.io/token?scope=repository:{full}:pull"], stdin=login).stdout
     code = run(["curl", "-sS", "-o", "/dev/null", "-w", "%{http_code}", "-K", "-", "-H",
                 "Accept: application/vnd.oci.image.index.v1+json", f"https://ghcr.io/v2/{full}/manifests/{VERSION}"],
                stdin=f'header = "Authorization: Bearer {json.loads(token).get("token", "")}"\n').stdout
     if code != "200":
-        fail(f"ghcr.io/{full}:{VERSION} is not public (HTTP {code}): make the package public and restart")
+        fail(f"ghcr.io/{full}:{VERSION} " + (f'cannot be read with the "{PULL_ITEM}" token (HTTP {code})' if private
+             else f"is not public (HTTP {code}): make the package public and restart"))
     print(f"image ghcr.io/{full}:{VERSION} published")
 
 
@@ -195,10 +205,12 @@ def chart():
             run(["git", "checkout", "-q", "-b", branch], cwd=work)
         argv = [sys.executable, str(CODE / "scripts/app.py"), "new", NAME, "--title", TITLE, "--description", DESCRIPTION,
                 "--image", f"ghcr.io/{OWNER}/{NAME}", "--version", VERSION, "--unpublished"]
-        argv += ["--database"] * DATABASE + ["--bucket"] * BUCKET
+        argv += ["--database"] * DATABASE + ["--bucket"] * BUCKET + ["--private"] * PRIVATE
         engine = dict(os.environ, APP_ROOT=str(work), APP_IN_CLUSTER="1", HOMELAB_DOMAIN=DOMAIN)
         if BUCKET:
             engine["GARAGE_ADMIN_TOKEN"] = secret("Garage admin token")
+        if PRIVATE:
+            engine["GHCR_PULL_TOKEN"] = secret(PULL_ITEM)
         run(argv, env=engine, show=True)
         run(["git", "add", "-A"], cwd=work)   # fresh clone; an unpublished app has no Argo CD file yet
         if run(["git", "status", "--porcelain"], cwd=work).stdout.strip():
@@ -382,7 +394,8 @@ def register():
     repository = f"https://github.com/{OWNER}/{NAME}"
     register_wiki(repository)
     register_plane(repository, os.environ.get("NEWAPP_PR", ""))
-    register_feed()
+    if not PRIVATE:   # the releases feed of a private repository needs a login
+        register_feed()
     print("Left to do by hand: concept, visual identity and logo; About page text; implementation plan and cards.")
 
 

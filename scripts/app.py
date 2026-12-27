@@ -15,6 +15,9 @@ VAULT = os.environ.get("APP_OP_VAULT", "Homelab | Kestra")
 DOMAIN = os.environ.get("HOMELAB_DOMAIN", "frank.lab.io")
 HOST = f"netuno-host.{DOMAIN}"
 CERT = "/api/v1/namespaces/kube-system/services/http:sealed-secrets-controller:http/proxy/v1/cert.pem"
+OWNER = "frankjuniorr"
+PULL_ITEM = "GitHub - GHCR pull"
+PULL_SECRET = "ghcr-pull"
 NAME = re.compile(r"^[a-z][a-z0-9-]{1,30}$")
 RESERVED = {"acervo", "postgres", "provisioner", "kestra", "wikijs", "atuin", "calm", "startpage", "garage", "garage-console",
             "homepage", "argocd", "gateway", "external", "assets", "s3", "default"}
@@ -146,14 +149,14 @@ def write(path, text):
         print(f"file: {path.relative_to(ROOT)}")
 
 
-def seal(name, data):
-    sealed = ROOT / f"k8s/{name}/templates/secret.sealed.yaml"
+def seal(name, data, secret=None, kind="Opaque", filename="secret.sealed.yaml"):
+    sealed = ROOT / f"k8s/{name}/templates/{filename}"
     digest = hashlib.sha256(json.dumps(data, sort_keys=True).encode()).hexdigest()
     if sealed.exists() and f"# input: {digest}\n" in sealed.read_text():   # secrets-ok: a digest of random secrets
         return digest
     cert = run(kubectl("get", "--raw", CERT)).stdout
-    manifest = {"apiVersion": "v1", "kind": "Secret", "metadata": {"name": f"{name}-env", "namespace": name},
-                "data": {k: base64.b64encode(v.encode()).decode() for k, v in data.items()}}
+    manifest = {"apiVersion": "v1", "kind": "Secret", "metadata": {"name": secret or f"{name}-env", "namespace": name},
+                "type": kind, "data": {k: base64.b64encode(v.encode()).decode() for k, v in data.items()}}
     tmp = pathlib.Path(os.environ.get("XDG_RUNTIME_DIR", "/tmp")) / f"sealing-cert-{os.getpid()}.pem"
     tmp.write_text(cert)
     try:
@@ -168,6 +171,15 @@ def seal(name, data):
         tmp.unlink()
     write(sealed, f"# Sealed by scripts/app.py.\n# input: {digest}\n{out}")
     return digest
+
+
+def seal_pull_secret(name):
+    """Token that lets the cluster pull the private image (classic token, read:packages only)."""
+    token = os.environ.get("GHCR_PULL_TOKEN") or run(   # secrets-ok: read from the environment or 1Password
+        ["op", "item", "get", PULL_ITEM, "--vault", VAULT, "--fields", "credential", "--reveal"]).stdout.strip()
+    auth = base64.b64encode(f"{OWNER}:{token}".encode()).decode()
+    seal(name, {".dockerconfigjson": json.dumps({"auths": {"ghcr.io": {"auth": auth}}})},
+         secret=PULL_SECRET, kind="kubernetes.io/dockerconfigjson", filename="pull.sealed.yaml")
 
 
 def files(name, app, secret_digest, version=None):
@@ -186,6 +198,8 @@ def files(name, app, secret_digest, version=None):
     for key in ("port", "healthPath", "env"):
         if key in app:
             doc[key] = app[key]
+    if app.get("private"):
+        doc["pullSecretName"] = PULL_SECRET
     if secret_digest:
         doc["secretName"] = f"{name}-env"
         doc["podAnnotations"] = {"checksum/env": secret_digest[:16]}
@@ -239,6 +253,8 @@ def new(args):
         "database": args.database, "bucket": args.bucket,
         "resources": {"requests": {"cpu": "20m", "memory": "64Mi"}, "limits": {"cpu": "500m", "memory": "256Mi"}}}
     app.pop("disabled", None)
+    if args.private:
+        app["private"] = True
     if args.unpublished and name not in load():
         app["published"] = False
     apps[name] = app
@@ -261,6 +277,8 @@ def new(args):
         if app.get("bucket"):
             data.update(S3_ENDPOINT=f"http://{HOST}:3900", S3_REGION="garage", S3_BUCKET=name,
                         S3_ACCESS_KEY=item["s3_access_key"], S3_SECRET_KEY=item["s3_secret_key"])
+    if app.get("private"):
+        seal_pull_secret(name)
     files(name, app, seal(name, data) if data else None)
     if app.get("published") is False:
         print(f"{name}: ready, not published (no release yet). Publish with the release-app flow.")
@@ -402,6 +420,7 @@ def main():
     n.add_argument("name"); n.add_argument("--title"); n.add_argument("--description")
     n.add_argument("--image"); n.add_argument("--version", default="0.1.0")
     n.add_argument("--database", action="store_true"); n.add_argument("--bucket", action="store_true")
+    n.add_argument("--private", action="store_true", help="private image: seal the pull secret")
     n.add_argument("--unpublished", action="store_true", help="prepare everything but do not deploy yet")
     u = sub.add_parser("publish"); u.set_defaults(func=publish); u.add_argument("name"); u.add_argument("--version", required=True)
     d = sub.add_parser("disable"); d.set_defaults(func=disable); d.add_argument("name")

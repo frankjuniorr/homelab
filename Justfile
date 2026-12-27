@@ -112,7 +112,7 @@ k8s-kestra: secrets-encrypt
 k8s-acervo: secrets-encrypt
     cd stacks && {{ansible_cmd}} k8s-acervo.yaml
 
-# Cria (ou reaplica) um app do apps.yaml: chart, banco, bucket e segredos. Ex.: just app-new demo --database --bucket
+# Cria (ou reaplica) um app do apps.yaml: chart, banco, bucket e segredos. Ex.: just app-new demo --database --bucket (--private: imagem privada)
 app-new +args:
     python3 scripts/app.py new {{args}}
 

@@ -20,6 +20,11 @@ inputs:
     description: Existing GitHub template (repository marked as template with the topic homelab-app)
     values: [go-app-template]
     defaults: go-app-template
+  - id: private
+    type: BOOL
+    displayName: Private repository
+    description: Repository and image are private (needs the 1Password item "GitHub - GHCR pull"). The chart and the app name stay public in the homelab.
+    defaults: false
   - id: database
     type: BOOL
     description: Needs PostgreSQL
@@ -40,6 +45,7 @@ tasks:
       NEWAPP_TEMPLATE: "{{ inputs.template }}"
       NEWAPP_DATABASE: "{{ inputs.database }}"
       NEWAPP_BUCKET: "{{ inputs.bucket }}"
+      NEWAPP_PRIVATE: "{{ inputs.private }}"
     commands:
       - |
         set -e
@@ -57,6 +63,7 @@ tasks:
       NEWAPP_TEMPLATE: "{{ inputs.template }}"
       NEWAPP_DATABASE: "{{ inputs.database }}"
       NEWAPP_BUCKET: "{{ inputs.bucket }}"
+      NEWAPP_PRIVATE: "{{ inputs.private }}"
     commands:
       - |
         set -e
@@ -74,6 +81,7 @@ tasks:
       NEWAPP_TEMPLATE: "{{ inputs.template }}"
       NEWAPP_DATABASE: "{{ inputs.database }}"
       NEWAPP_BUCKET: "{{ inputs.bucket }}"
+      NEWAPP_PRIVATE: "{{ inputs.private }}"
     commands:
       - |
         set -e
@@ -102,6 +110,7 @@ tasks:
       NEWAPP_TEMPLATE: "{{ inputs.template }}"
       NEWAPP_DATABASE: "{{ inputs.database }}"
       NEWAPP_BUCKET: "{{ inputs.bucket }}"
+      NEWAPP_PRIVATE: "{{ inputs.private }}"
       NEWAPP_PR: "{{ outputs.pull_request.vars.pull_request }}"
     commands:
       - |
@@ -120,6 +129,7 @@ tasks:
       NEWAPP_TEMPLATE: "{{ inputs.template }}"
       NEWAPP_DATABASE: "{{ inputs.database }}"
       NEWAPP_BUCKET: "{{ inputs.bucket }}"
+      NEWAPP_PRIVATE: "{{ inputs.private }}"
       NEWAPP_PR: "{{ outputs.pull_request.vars.pull_request }}"
     commands:
       - |
