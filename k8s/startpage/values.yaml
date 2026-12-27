@@ -1,5 +1,5 @@
 # Startpage on the cluster. The links live in PostgreSQL on netuno; live data comes from the Homepage.
-# The database connection and the initial links are sealed in secrets.sealed.yaml (`just k8s-startpage`).
+# The database connection, the Home Assistant access and the initial links are sealed in secrets.sealed.yaml (`just k8s-startpage`).
 
 image:
   api:

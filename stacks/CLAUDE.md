@@ -108,6 +108,7 @@ Browser start page from the [startpage](https://github.com/frankjuniorr/startpag
 
 - Links live in the `startpage` database of the `postgres` stack; live data is read from the Homepage's internal, undocumented API (`http://homepage.homepage.svc.cluster.local:3000` with the public host name). Check the page after updating Homepage.
 - No authentication (LAN/VPN only): anyone who reaches it can edit the links.
+- The Home Assistant dashboard (Startpage 0.2.0+) uses `STARTPAGE_HA_URL`, `STARTPAGE_HA_TOKEN` (`vault_homepage_ha_token`, shared with the Homepage; re-run `just k8s-startpage` after rotating it) and `STARTPAGE_HA_AGENT`, sealed in `startpage-env`.
 - `just k8s-startpage` seals the database URL and the initial links (`stacks/templates/startpage-links.json.j2`, VPS links from `vault_homepage_vps_links`). The links only seed an empty database. Afterwards `release-app` adds each published app to the "Cluster" column (never changing an existing link) and `remove-app` removes it, through `startpage-api` inside the cluster; if the Startpage is down they only warn. Apps not published by the flow are added by hand on the page.
 
 ## Wiki.js (cluster)
