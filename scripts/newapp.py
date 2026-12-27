@@ -211,6 +211,12 @@ def repo():
         run(["gh", "secret", "set", "HOMELAB_DEPLOY_TOKEN", "--repo", full], stdin=token, env=env)
     else:
         warn("Sem o item 'GitHub - Homelab Deploy Token' no cofre do Kestra: releases novos não vão publicar sozinhos")
+    key = secret("OpenRouter - Release notes", optional=True)
+    if key:
+        info("Gravando o secret OPENROUTER_API_KEY no repositório (resumo por IA nas notas do release)")
+        run(["gh", "secret", "set", "OPENROUTER_API_KEY", "--repo", full], stdin=key, env=env)
+    else:
+        warn("Sem o item 'OpenRouter - Release notes' no cofre do Kestra: as notas do release saem só com os commits")
     info("Ligando os alertas de vulnerabilidade do repositório")
     api(env, f"repos/{full}/vulnerability-alerts", "PUT", missing_ok=True)
     done(f"Repositório pronto: https://github.com/{full}")
