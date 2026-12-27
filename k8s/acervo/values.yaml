@@ -1,6 +1,6 @@
 image:
   repository: ghcr.io/frankjuniorr/acervo   # private package: pulled with the ghcr-pull secret
-  tag: "0.1.3"                              # published by the acervo repo (image/VERSION)
+  tag: "0.1.4"                              # published by the acervo repo (image/VERSION)
 
 secretName: acervo-env
 
