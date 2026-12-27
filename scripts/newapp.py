@@ -143,7 +143,7 @@ def check():
     if repo and (repo.get("template_repository") or {}).get("name") != TEMPLATE:
         fail(f"o repositório {OWNER}/{NAME} já existe e não foi criado a partir de {TEMPLATE}")
     if repo and repo["private"] != PRIVATE:
-        fail(f"the repository {OWNER}/{NAME} already exists and is {'private' if repo['private'] else 'public'}")
+        fail(f"o repositório {OWNER}/{NAME} já existe e é {'privado' if repo['private'] else 'público'}")
     if PRIVATE:
         secret(PULL_ITEM)
     info(f"Baixando o repositório {REPO} para conferir se a pasta k8s/{NAME} está livre")

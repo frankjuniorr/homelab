@@ -37,16 +37,16 @@ tasks:
             run("pg_restore", "-f", os.devnull, str(path))
 
         def sql(path):
-            assert "CREATE ROLE" in path.read_text(), "no roles in the dump"
+            assert "CREATE ROLE" in path.read_text(), "o dump não tem os usuários (roles)"
 
         def archive(path):
             with tarfile.open(path) as tar:
-                assert any(m.name.endswith("homeassistant.tar.gz") for m in tar), "no Home Assistant data inside"
+                assert any(m.name.endswith("homeassistant.tar.gz") for m in tar), "o arquivo não tem os dados do Home Assistant"
 
         def sqlite(path):
             db = sqlite3.connect(path)
             try:
-                assert db.execute("PRAGMA integrity_check").fetchone()[0] == "ok", "integrity_check failed"
+                assert db.execute("PRAGMA integrity_check").fetchone()[0] == "ok", "o integrity_check do SQLite falhou"
             finally:
                 db.close()
 
@@ -89,11 +89,11 @@ tasks:
                         age += sign * datetime.timedelta(hours=int(offset[2]), minutes=int(offset[3]))
                     print(f"🔹 Snapshot com {age.days} dia(s); o aceitável é menos de {max_age}")
                     if age.days >= max_age:
-                        failures.append(f"{origin}: latest snapshot is {age.days} days old")
+                        failures.append(f"{origin}: o último snapshot tem {age.days} dias")
                     files = [n["path"] for n in nodes if n.get("type") == "file"]
                     checks = list(select(files))
                     if not checks:
-                        failures.append(f"{origin}: nothing to check was found in the latest snapshot")
+                        failures.append(f"{origin}: o último snapshot não tem nada para conferir")
                         continue
                     target = Path(tmp) / "restore"
                     wanted = []
@@ -111,7 +111,7 @@ tasks:
                             detail = getattr(error, "stderr", None) or error
                             failures.append(f"{origin}: {path}: {str(detail).strip()[:200]}")
             except subprocess.CalledProcessError as error:
-                failures.append(f"{origin}: {Path(error.cmd[0]).name} failed: {error.stderr.strip()[:300]}")
+                failures.append(f"{origin}: o comando {Path(error.cmd[0]).name} falhou: {error.stderr.strip()[:300]}")
 
         for failure in failures:
             print(f"❌ {failure}")
