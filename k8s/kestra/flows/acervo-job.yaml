@@ -25,15 +25,33 @@ tasks:
       - |
         set -euo pipefail
         name="$JOB-$(printf %s "$EXECUTION" | tr '[:upper:]' '[:lower:]' | cut -c1-8)"
+        case "$JOB" in
+          publish) what="gera o site do Acervo e publica no bucket" ;;
+          zine) what="monta a edição da zine com os artigos do FreshRSS e os marca como lidos" ;;
+          habits-*) what="gera o relatório de hábitos" ;;
+          tasks-*) what="gera o relatório de tarefas" ;;
+          prancheta-*) what="gera o relatório da prancheta" ;;
+          *) what="job de relatório" ;;
+        esac
+        echo "▶️ Job '$JOB' do Acervo: $what"
+        echo "🔹 Criando o Job $name no namespace acervo, a partir do CronJob $JOB"
         kubectl -n acervo create job --from="cronjob/$JOB" "$name"
         # the Job has its own deadline (30 min); this one only covers it never reporting
-        for _ in $(seq 400); do
+        echo "⏳ Esperando o Job terminar (o limite dele é de 30 minutos)"
+        for i in $(seq 400); do
           read -r ok failed <<< "$(kubectl -n acervo get job "$name" -o jsonpath='{.status.conditions[?(@.type=="Complete")].status}{"-"} {.status.conditions[?(@.type=="Failed")].status}{"-"}')"
           [ "$ok" = "True-" ] || [ "$failed" = "True-" ] && break
+          [ $((i % 12)) = 0 ] && echo "⏳ Ainda rodando ($((i / 12)) min)"
           sleep 5
         done
+        echo "📄 Log do pod do Job (últimas 500 linhas):"
         kubectl -n acervo logs "job/$name" --tail=500 || true
-        [ "$ok" = "True-" ]
+        if [ "$ok" = "True-" ]; then
+          echo "✅ Job $name concluído com sucesso"
+        else
+          echo "❌ Job $name falhou ou não terminou a tempo (veja o log acima)"
+          exit 1
+        fi
 triggers:
   # same schedules as the Hermes crons, which keep running until the cutover
   # the zine marks FreshRSS articles as read: it runs only here (its Hermes cron is paused)

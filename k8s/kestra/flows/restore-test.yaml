@@ -20,13 +20,15 @@ tasks:
       OP_SERVICE_ACCOUNT_TOKEN: "{{ secret('OP_TOKEN') }}"
     commands:
       - |
-        python3 - <<'PY'
+        python3 -u - <<'PY'
         import datetime, json, os, re, sqlite3, subprocess, sys, tarfile, tempfile
         from pathlib import Path
 
         def run(*cmd, env=None):
             return subprocess.run(cmd, env=env, capture_output=True, text=True, check=True).stdout
 
+        print("▶️ Teste de restauração: restaura parte do último snapshot de cada repositório e confere se abre")
+        print("🔹 Lendo a chave e as senhas no 1Password (item 'Restic prune')")
         item = json.loads(run("op", "item", "get", "Restic prune", "--vault", "Homelab | Kestra", "--format", "json"))
         secret = {f["label"]: f.get("value") for f in item["fields"]}
         failures = []
@@ -69,7 +71,7 @@ tasks:
 
         # repository: what to check, and how old (days) its latest snapshot may be
         for origin, select, max_age in (("homelab", homelab, 2), ("local", local, 4), ("vps", vps, 2)):
-            print(f"== {origin}", flush=True)
+            print(f"📦 Repositório '{origin}': listando o último snapshot")
             try:
                 with tempfile.TemporaryDirectory() as tmp:
                     key = Path(tmp) / "key.json"
@@ -85,6 +87,7 @@ tasks:
                     if offset:
                         sign = 1 if offset[1] == "+" else -1
                         age += sign * datetime.timedelta(hours=int(offset[2]), minutes=int(offset[3]))
+                    print(f"🔹 Snapshot com {age.days} dia(s); o aceitável é menos de {max_age}")
                     if age.days >= max_age:
                         failures.append(f"{origin}: latest snapshot is {age.days} days old")
                     files = [n["path"] for n in nodes if n.get("type") == "file"]
@@ -97,11 +100,13 @@ tasks:
                     for path, _ in checks:   # a SQLite database may need its write-ahead log
                         wanted += [p for p in (path, path + "-wal") if p in files]
                     args = [a for p in wanted for a in ("--include", p)]
+                    print(f"🔹 Restaurando {len(wanted)} arquivo(s) em uma pasta temporária")
                     run("restic", "restore", "latest", "--target", str(target), "--retry-lock", "10m", *args, env=env)
+                    print(f"🔹 Conferindo {len(checks)} arquivo(s) restaurado(s)")
                     for path, check in checks:
                         try:
                             check(target / path.lstrip("/"))
-                            print(f"ok   {path}", flush=True)
+                            print(f"✅ {path}")
                         except Exception as error:
                             detail = getattr(error, "stderr", None) or error
                             failures.append(f"{origin}: {path}: {str(detail).strip()[:200]}")
@@ -109,7 +114,7 @@ tasks:
                 failures.append(f"{origin}: {Path(error.cmd[0]).name} failed: {error.stderr.strip()[:300]}")
 
         for failure in failures:
-            print(f"FAIL {failure}")
-        print(f"{len(failures)} failure(s)")
+            print(f"❌ {failure}")
+        print(f"❌ {len(failures)} falha(s), listadas acima" if failures else "✅ Todos os repositórios restauram e abrem")
         sys.exit(1 if failures else 0)
         PY

@@ -32,17 +32,44 @@ PRIVATE = os.environ.get("NEWAPP_PRIVATE") == "true"
 PULL_ITEM = "GitHub - GHCR pull"   # classic token with read:packages, to pull private images
 
 
+# --- log --------------------------------------------------------------------------------------------------------
+# What shows in the Kestra execution log: step() opens a task, info() says what is about to happen, done() and
+# skip() say how it ended.
+def log(icon, message):
+    print(f"{icon} {message}", flush=True)
+
+
+def step(title, detail):
+    log("▶️", f"{title}\n   {detail}")
+
+
+def info(message):
+    log("🔹", message)
+
+
+def done(message):
+    log("✅", message)
+
+
+def skip(message):
+    log("⏭️", message)
+
+
+def warn(message):
+    log("⚠️", message)
+
+
 def fail(message):
-    print(f"ERROR: {message}")
+    print(f"❌ ERRO: {message}", flush=True)
     sys.exit(1)
 
 
 def run(argv, stdin=None, check=True, cwd=None, env=None, show=False):
-    r = subprocess.run(argv, input=stdin, capture_output=True, text=True, timeout=900, cwd=cwd, env=env)
-    if show and r.stdout.strip():
-        print(r.stdout.strip())
+    # show: the command writes straight to the log while it runs, instead of being collected
+    r = subprocess.run(argv, input=stdin, stdout=None if show else subprocess.PIPE, stderr=subprocess.PIPE, text=True,
+                       timeout=900, cwd=cwd, env=env)
     if check and r.returncode:
-        fail(f"{argv[0]} {argv[1] if len(argv) > 1 else ''}: {(r.stderr or r.stdout).strip()[-500:]}")
+        fail(f"{argv[0]} {argv[1] if len(argv) > 1 else ''}: {(r.stderr or r.stdout or '').strip()[-500:]}")
     return r
 
 
@@ -65,7 +92,7 @@ def secret(item, field="credential", optional=False):
     if r.returncode:
         if optional:
             return None
-        fail(f'1Password item "{item}" not found in the vault "{VAULT}"')
+        fail(f'item "{item}" não encontrado no cofre "{VAULT}" do 1Password')
     return r.stdout.strip()
 
 
@@ -99,40 +126,56 @@ def app_listed(env, folder):
 
 # --- phases ------------------------------------------------------------------------------------------------------
 def check():
+    step("Verificações antes de criar o app",
+         "Confere nome, template, repositório, pasta no homelab e credenciais. Nada é alterado nesta etapa.")
+    info(f'App "{NAME}" (título "{TITLE}"), banco PostgreSQL: {"sim" if DATABASE else "não"}, '
+         f'bucket S3: {"sim" if BUCKET else "não"}')
     if not re.fullmatch(r"[a-z][a-z0-9-]{1,30}", NAME):
-        fail("name: lowercase letters, digits and '-', 2 to 31 characters, starting with a letter")
+        fail("name: letras minúsculas, números e '-', de 2 a 31 caracteres, começando por letra")
+    info("Lendo o token do GitHub no 1Password")
     env = github()
+    info(f"Conferindo se {OWNER}/{TEMPLATE} é um template com o tópico {TOPIC}")
     template = api(env, f"repos/{OWNER}/{TEMPLATE}", missing_ok=True)
     if not template or not template.get("is_template") or TOPIC not in template.get("topics", []):
-        fail(f"{TEMPLATE} is not a template with the topic {TOPIC}")
+        fail(f"{TEMPLATE} não é um template com o tópico {TOPIC}")
+    info(f"Conferindo se o nome {OWNER}/{NAME} está livre no GitHub")
     repo = api(env, f"repos/{OWNER}/{NAME}", missing_ok=True)
     if repo and (repo.get("template_repository") or {}).get("name") != TEMPLATE:
-        fail(f"the repository {OWNER}/{NAME} already exists and did not come from {TEMPLATE}")
+        fail(f"o repositório {OWNER}/{NAME} já existe e não foi criado a partir de {TEMPLATE}")
     if repo and repo["private"] != PRIVATE:
         fail(f"the repository {OWNER}/{NAME} already exists and is {'private' if repo['private'] else 'public'}")
     if PRIVATE:
         secret(PULL_ITEM)
+    info(f"Baixando o repositório {REPO} para conferir se a pasta k8s/{NAME} está livre")
     with tempfile.TemporaryDirectory() as tmp:
         work = clone(env, REPO, pathlib.Path(tmp) / "homelab")
         if (work / f"k8s/{NAME}").exists() and not app_listed(env, work):
-            fail(f"k8s/{NAME} already exists in the homelab repository")
+            fail(f"a pasta k8s/{NAME} já existe no repositório homelab")
     if DATABASE or BUCKET:
+        info("Conferindo as credenciais de PostgreSQL e Garage no 1Password")
         secret("PostgreSQL provisioner", "password")
         secret("Garage admin token")
-    print(f"ok: {NAME} from {TEMPLATE}" + ("" if repo is None else " (repository already exists, reusing it)"))
+    done(f"Tudo certo para criar {NAME} a partir de {TEMPLATE}"
+         + ("" if repo is None else " (o repositório já existe e será reaproveitado)"))
 
 
 def repo():
+    step("Repositório do app", "Cria o repositório a partir do template, troca nome e descrição e prepara o deploy.")
     env = github()
     full = f"{OWNER}/{NAME}"
     if api(env, f"repos/{full}", missing_ok=True) is None:
+        info(f"Criando o repositório público {full} a partir de {TEMPLATE}")
         api(env, f"repos/{OWNER}/{TEMPLATE}/generate", "POST",
             {"owner": OWNER, "name": NAME, "description": DESCRIPTION[:300], "private": PRIVATE})
-        print(f"repository {full} created from {TEMPLATE}")
+        done(f"Repositório {full} criado")
+    else:
+        skip(f"O repositório {full} já existe: mantido")
+    info("Esperando o GitHub copiar o conteúdo do template para a branch main")
     for _ in range(30):   # the content of a generated repository arrives a few seconds later
         if api(env, f"repos/{full}/git/ref/heads/main", missing_ok=True):
             break
         time.sleep(4)
+    info(f'Trocando "{TEMPLATE}" pelo nome, título e descrição do app nos arquivos')
     with tempfile.TemporaryDirectory() as tmp:
         work = clone(env, full, pathlib.Path(tmp) / "app")
         for path in work.rglob("*"):
@@ -153,34 +196,46 @@ def repo():
             run(["git", "add", "-A"], cwd=work)
             run(["git", *BOT, "commit", "-q", "-m", f"🎉 chore: start {NAME} from {TEMPLATE}"], cwd=work)
             run(["git", "push", "-q", "origin", "HEAD:main"], cwd=work, env=env)
+            done("Arquivos ajustados e enviados para a main do app")
+        else:
+            skip("Os arquivos do app já estão com o nome certo: sem commit")
     token = secret("GitHub - Homelab Deploy Token", optional=True)
     if token:
+        info("Gravando o secret HOMELAB_DEPLOY_TOKEN no repositório (usado pelo deploy automático)")
         run(["gh", "secret", "set", "HOMELAB_DEPLOY_TOKEN", "--repo", full], stdin=token, env=env)
     else:
-        print("WARNING: no 'GitHub - Homelab Deploy Token' in the Kestra vault: new releases will not deploy by themselves")
+        warn("Sem o item 'GitHub - Homelab Deploy Token' no cofre do Kestra: releases novos não vão publicar sozinhos")
+    info("Ligando os alertas de vulnerabilidade do repositório")
     api(env, f"repos/{full}/vulnerability-alerts", "PUT", missing_ok=True)
+    done(f"Repositório pronto: https://github.com/{full}")
     out(repository=f"https://github.com/{full}")
 
 
 def release():
+    step("Tag e imagem", f"Cria a tag v{VERSION} no repositório do app e espera o GitHub Actions publicar a imagem.")
     env = github()
     full = f"{OWNER}/{NAME}"
     if api(env, f"repos/{full}/git/ref/tags/v{VERSION}", missing_ok=True) is None:
         sha = api(env, f"repos/{full}/git/ref/heads/main")["object"]["sha"]
         api(env, f"repos/{full}/git/refs", "POST", {"ref": f"refs/tags/v{VERSION}", "sha": sha})
-        print(f"tag v{VERSION} pushed")
+        done(f"Tag v{VERSION} criada em {full}: o GitHub Actions começa a construir a imagem")
+    else:
+        skip(f"A tag v{VERSION} já existe em {full}: reaproveitada")
+    info("Acompanhando o workflow release.yml (limite de 25 minutos)")
     for attempt in range(100):
         runs = api(env, f"repos/{full}/actions/workflows/release.yml/runs?per_page=1", missing_ok=True)
         latest = (runs or {}).get("workflow_runs") or [None]
         if latest[0] and latest[0]["status"] == "completed":
             if latest[0]["conclusion"] != "success":
-                fail(f"release failed: {latest[0]['html_url']} (fix it, then restart this execution)")
+                fail(f"o release falhou: {latest[0]['html_url']} (corrija e use Restart nesta execução)")
+            done("Workflow de release terminou com sucesso")
             break
         waiting(attempt, f"Esperando o GitHub Actions construir a imagem {VERSION} de {NAME}",
                 latest[0]["html_url"] if latest[0] else f"https://github.com/{full}/actions")
         time.sleep(15)
     else:
-        fail("the release did not finish in 25 minutes")
+        fail("o release não terminou em 25 minutos")
+    info(f"Conferindo se a imagem ghcr.io/{full}:{VERSION} pode ser baixada pelo cluster")
     # a private image is checked with the same token the cluster pulls it with
     private = api(env, f"repos/{full}")["private"]
     login = f'user = "{OWNER}:{secret(PULL_ITEM)}"\n' if private else ""
@@ -189,21 +244,24 @@ def release():
                 "Accept: application/vnd.oci.image.index.v1+json", f"https://ghcr.io/v2/{full}/manifests/{VERSION}"],
                stdin=f'header = "Authorization: Bearer {json.loads(token).get("token", "")}"\n').stdout
     if code != "200":
-        fail(f"ghcr.io/{full}:{VERSION} " + (f'cannot be read with the "{PULL_ITEM}" token (HTTP {code})' if private
-             else f"is not public (HTTP {code}): make the package public and restart"))
-    print(f"image ghcr.io/{full}:{VERSION} published")
+        fail(f"ghcr.io/{full}:{VERSION} " + (f'não pode ser lida com o token "{PULL_ITEM}" (HTTP {code})' if private
+             else f"não é pública (HTTP {code}): torne o pacote público e use Restart"))
+    done(f"Imagem ghcr.io/{full}:{VERSION} publicada")
 
 
 def chart():
+    step("Pull request no homelab",
+         "Gera chart, banco, bucket e secrets do app em um branch e abre o PR. Nada é publicado no cluster.")
     env = github()
     branch = f"app/{NAME}"
+    info(f"Preparando o branch {branch} do repositório {REPO}")
     with tempfile.TemporaryDirectory() as tmp:
         work = clone(env, REPO, pathlib.Path(tmp) / "homelab")
         if run(["git", "ls-remote", "--exit-code", "origin", branch], cwd=work, env=env, check=False).returncode == 0:
             run(["git", "checkout", "-q", branch], cwd=work)
         else:
             run(["git", "checkout", "-q", "-b", branch], cwd=work)
-        argv = [sys.executable, str(CODE / "scripts/app.py"), "new", NAME, "--title", TITLE, "--description", DESCRIPTION,
+        argv = [sys.executable, "-u", str(CODE / "scripts/app.py"), "new", NAME, "--title", TITLE, "--description", DESCRIPTION,
                 "--image", f"ghcr.io/{OWNER}/{NAME}", "--version", VERSION, "--unpublished"]
         argv += ["--database"] * DATABASE + ["--bucket"] * BUCKET + ["--private"] * PRIVATE
         engine = dict(os.environ, APP_ROOT=str(work), APP_IN_CLUSTER="1", HOMELAB_DOMAIN=DOMAIN)
@@ -211,39 +269,51 @@ def chart():
             engine["GARAGE_ADMIN_TOKEN"] = secret("Garage admin token")
         if PRIVATE:
             engine["GHCR_PULL_TOKEN"] = secret(PULL_ITEM)
+        info("Gerando os arquivos e os recursos do app (scripts/app.py)")
         run(argv, env=engine, show=True)
         run(["git", "add", "-A"], cwd=work)   # fresh clone; an unpublished app has no Argo CD file yet
         if run(["git", "status", "--porcelain"], cwd=work).stdout.strip():
-            run([sys.executable, str(CODE / "scripts/check-secrets.py")], cwd=work,
+            info("Procurando segredos nos arquivos gerados antes do commit")
+            run([sys.executable, "-u", str(CODE / "scripts/check-secrets.py")], cwd=work,
                 env=dict(os.environ, CHECK_SECRETS_NO_VAULT="1"), show=True)
             run(["git", *BOT, "commit", "-q", "-m", f"✨ feat(k8s): add the {NAME} app"], cwd=work)
             run(["git", "push", "-q", "origin", branch], cwd=work, env=env)
+            done(f"Commit enviado para o branch {branch}")
+        else:
+            skip("Nenhum arquivo mudou neste branch: sem commit novo")
         ahead = run(["git", "rev-list", "--count", f"origin/main..{branch}"], cwd=work).stdout.strip()
     if ahead == "0":
-        print("the homelab already has this app: nothing to merge")
+        skip("A main do homelab já tem este app: não há PR para abrir")
         return out(pull_request="")
     url = run(["gh", "pr", "list", "--repo", REPO, "--head", branch, "--json", "url", "-q", ".[0].url"], env=env).stdout.strip()
     if not url:
+        info("Abrindo o pull request")
         url = run(["gh", "pr", "create", "--repo", REPO, "--base", "main", "--head", branch,
                    "--title", f"✨ feat(k8s): add the {NAME} app",
                    "--body", f"Created by the Kestra flow from the template {TEMPLATE}: chart, Argo CD app"
                              f"{', database' if DATABASE else ''}{', bucket' if BUCKET else ''}. Nothing is deployed until its first release (flow release-app)."],
                   env=env).stdout.strip()
-    print(f"pull request: {url}")
+    done(f"Pull request pronto para revisão: {url}")
     out(pull_request=url)
 
 
 def merge():
+    step("Merge do pull request", "Junta na main o PR aprovado. O app só vai para o cluster no release-app.")
     env = github()
     url = os.environ.get("NEWAPP_PR", "")
     if url:
         state = run(["gh", "pr", "view", url, "--json", "state", "-q", ".state"], env=env).stdout.strip()
         if state == "OPEN":
+            info(f"Fazendo o squash merge de {url}")
             run(["gh", "pr", "merge", url, "--squash", "--delete-branch"], env=env)
-            print(f"merged {url}")
+            done("PR juntado na main")
         elif state != "MERGED":
-            fail(f"{url} is {state}")
-    print(f"prepared: develop in https://github.com/{OWNER}/{NAME} and publish with the release-app flow")
+            fail(f"o PR {url} está {state}: não dá para juntar")
+        else:
+            skip(f"O PR {url} já estava juntado")
+    else:
+        skip("Não há PR para juntar")
+    done(f"App preparado: desenvolva em https://github.com/{OWNER}/{NAME} e publique com o flow release-app")
 
 
 # --- Plane and Wiki.js -------------------------------------------------------------------------------------------
@@ -274,9 +344,9 @@ def startpage_links(change):
             except urllib.error.HTTPError as error:
                 if error.code != 409:   # 409: edited meanwhile, read again
                     raise
-        print("WARNING: startpage not updated: the links kept changing")
+        warn("Startpage não atualizada: os links mudaram durante a gravação")
     except (Exception, SystemExit) as error:   # SystemExit: fail() of a helper called by change
-        print(f"WARNING: startpage not updated: {error}")
+        warn(f"Startpage não atualizada: {error}")
     return False
 
 
@@ -318,13 +388,17 @@ def register_plane(repository, pull_request):
             "assignees": [m["id"] for m in members if m.get("display_name") == assignee],
             "description_html": f"<p>App criado pelo flow create-app: <a href=\"{repository}\">repositório</a>"
                                 + (f", <a href=\"{pull_request}\">PR no homelab</a>" if pull_request else "") + ".</p>"})
-        print(f"plane: card '{card}' created")
+        done(f"Plane: card '{card}' criado como Done no board {board}")
+    else:
+        skip(f"Plane: o card '{card}' já existe")
     name = f"App - {TITLE}"
     identifier = re.sub(r"[^A-Z0-9]", "", NAME.upper())[:10]
     if not any(p["name"] == name or p["identifier"] == identifier for p in projects):
         http(f"{base}/projects/", key, {"name": name, "identifier": identifier,
                                          "description": f"{DESCRIPTION}\n\nProject {MARK.format('o')}."})
-        print(f"plane: project '{name}' created")
+        done(f"Plane: projeto '{name}' criado")
+    else:
+        skip(f"Plane: já existe um projeto '{name}' ou com o identificador {identifier}")
 
 
 def register_wiki(repository):
@@ -338,12 +412,13 @@ def register_wiki(repository):
     }
     for path, (title, content) in pages.items():
         if not wiki_tool(key, "get_page", {"path": path}).get("isError"):
+            skip(f"Wiki: a página {path} já existe")
             continue
         content = f"> [!NOTE]\n> Página {MARK.format('a')}.\n\n{content}"
         result = wiki_tool(key, "create_page", {"path": path, "title": title, "content": content, "reason": "Criada pelo flow create-app."})
         if result.get("isError"):
             fail(f"wiki {path}: {result['content'][0]['text'][:300]}")
-        print(f"wiki: {path} created")
+        done(f"Wiki: página {path} criada")
 
 
 # --- FreshRSS ----------------------------------------------------------------------------------------------------
@@ -355,7 +430,7 @@ def freshrss():
     item = lambda field: secret("FreshRSS API", field, optional=True)
     base, user, password = item("url"), item("username"), item("credential")
     if not (base and user and password):
-        print('WARNING: no "FreshRSS API" item in the Kestra vault: the release feed was not touched')
+        warn('Sem o item "FreshRSS API" no cofre do Kestra: o feed de releases não foi alterado')
         return None
 
     def request(path, data=None, auth=None):
@@ -380,23 +455,31 @@ def register_feed():
         return
     call, subscriptions = api_
     if any(s["url"] == feed_url() for s in subscriptions()):
+        skip("FreshRSS: o feed de releases já está assinado")
         return
     token = call("/token").strip()
     call("/subscription/quickadd", {"quickadd": feed_url(), "T": token})
     added = next((s for s in subscriptions() if s["url"] == feed_url()), None)
     if not added:
-        fail(f"freshrss: {feed_url()} was not subscribed")
+        fail(f"FreshRSS: o feed {feed_url()} não foi assinado")
     call("/subscription/edit", {"ac": "edit", "s": added["id"], "a": f"user/-/label/{FEED_CATEGORY}", "T": token})
-    print(f"freshrss: release feed subscribed in '{FEED_CATEGORY}'")
+    done(f"FreshRSS: feed de releases assinado na categoria '{FEED_CATEGORY}'")
 
 
 def register():
+    step("Registro do app", "Cria as páginas na wiki, o card e o projeto no Plane e assina o feed de releases.")
     repository = f"https://github.com/{OWNER}/{NAME}"
+    info("Criando as páginas do app na Wiki.js")
     register_wiki(repository)
+    info("Registrando o app no Plane")
     register_plane(repository, os.environ.get("NEWAPP_PR", ""))
     if not PRIVATE:   # the releases feed of a private repository needs a login
+        info("Assinando o feed de releases no FreshRSS")
         register_feed()
-    print("Left to do by hand: concept, visual identity and logo; About page text; implementation plan and cards.")
+    else:
+        skip("Repositório privado: o feed de releases precisa de login e não é assinado")
+    done("Registro concluído")
+    info("Falta fazer à mão: conceito, identidade visual e logo; texto da página Sobre; plano de implementação e cards.")
 
 
 if __name__ == "__main__":

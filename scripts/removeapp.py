@@ -9,7 +9,7 @@ import datetime, json, os, pathlib, sys, tempfile, time
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import newapp
-from newapp import BOT, CODE, MARK, OWNER, REPO, WIKI, api, clone, fail, github, http, out, run, secret
+from newapp import BOT, CODE, MARK, OWNER, REPO, WIKI, api, clone, done, fail, github, http, info, out, run, secret, skip, step, warn
 
 NAME = os.environ.get("REMOVE_NAME", "")
 MODE = os.environ.get("REMOVE_MODE", "disable")
@@ -40,13 +40,16 @@ def branch_with(env, tmp, branch, argv, title, body, extra=None):
         run(["git", "checkout", "-q", branch], cwd=work)
     else:
         run(["git", "checkout", "-q", "-b", branch], cwd=work)
-    run([sys.executable, str(CODE / "scripts/app.py"), *argv], env=engine_env(work, **(extra or {})), show=True)
+    info("Alterando os arquivos e recursos do app (scripts/app.py)")
+    run([sys.executable, "-u", str(CODE / "scripts/app.py"), *argv], env=engine_env(work, **(extra or {})), show=True)
     run(["git", "add", "-A"], cwd=work)
     if run(["git", "status", "--porcelain"], cwd=work).stdout.strip():
-        run([sys.executable, str(CODE / "scripts/check-secrets.py")], cwd=work,
+        info("Procurando segredos nos arquivos antes do commit")
+        run([sys.executable, "-u", str(CODE / "scripts/check-secrets.py")], cwd=work,
             env=dict(os.environ, CHECK_SECRETS_NO_VAULT="1"), show=True)
         run(["git", *BOT, "commit", "-q", "-m", title], cwd=work)
         run(["git", "push", "-q", "origin", branch], cwd=work, env=env)
+        done(f"Commit enviado para o branch {branch}")
     if run(["git", "rev-list", "--count", f"origin/main..{branch}"], cwd=work).stdout.strip() == "0":
         return ""
     url = run(["gh", "pr", "list", "--repo", REPO, "--head", branch, "--json", "url", "-q", ".[0].url"], env=env).stdout.strip()
@@ -57,7 +60,7 @@ def branch_with(env, tmp, branch, argv, title, body, extra=None):
 def merge(env, url):
     if url and run(["gh", "pr", "view", url, "--json", "state", "-q", ".state"], env=env).stdout.strip() == "OPEN":
         run(["gh", "pr", "merge", url, "--squash", "--delete-branch"], env=env)
-        print(f"merged {url}")
+        done(f"PR juntado na main: {url}")
 
 
 def wiki_pages(key):
@@ -82,9 +85,12 @@ def plane_project(base, key):
 
 
 def check():
+    step("Verificações e resumo da remoção",
+         f"Confere se {NAME} pode ser removido (modo {MODE}) e mostra o que vai acontecer. Nada é alterado.")
     if MODE not in ("disable", "delete"):
         fail("mode: disable or delete")
     env = github()
+    info(f"Procurando {NAME} no apps.yaml da main")
     with tempfile.TemporaryDirectory() as tmp:
         app = entry(clone(env, REPO, pathlib.Path(tmp) / "homelab"))
     if app is None:
@@ -92,34 +98,39 @@ def check():
         if MODE != "delete" or not (any(ours for _, _, ours in wiki_pages(newapp.wiki_key()))
                                     or plane_project(*newapp.plane()[:2])
                                     or (api(env, f"repos/{OWNER}/{NAME}", missing_ok=True) or {}).get("template_repository")):
-            fail(f"{NAME} is not in apps.yaml: only apps created from it can be removed")
-        print(f"{NAME} already left apps.yaml: finishing the removal of what is left")
+            fail(f"{NAME} não está no apps.yaml: só dá para remover apps criados por ele")
+        info(f"{NAME} já saiu do apps.yaml: terminando de remover o que sobrou")
         app = {}
     if MODE == "delete":
         if CONFIRM != NAME:
-            fail("to delete, type the app name in the confirmation field")
+            fail("para apagar, digite o nome do app no campo de confirmação")
         data = [x for x, on in (("database", app.get("database")), ("bucket", app.get("bucket"))) if on]
-        print(f"DELETE will destroy: {', '.join(data) or 'no data'}; the repository is asked at approval")
+        warn(f"DELETE vai destruir: {', '.join(data) or 'nenhum dado'}. O repositório é perguntado na aprovação")
         for path, _, ours in wiki_pages(newapp.wiki_key()):
-            print(f"wiki page {path}: {'will be deleted' if ours else 'kept (not made by create-app)'}")
+            info(f"Página {path} da wiki: {'será apagada' if ours else 'mantida (não foi criada pelo create-app)'}")
         base, key, _ = newapp.plane()
         project = plane_project(base, key)
         if project:
             cards = http(f"{base}/projects/{project['id']}/issues/?per_page=100", key).get("total_count", "?")
-            print(f"plane project '{project['name']}': will be DELETED with its {cards} card(s)")
+            warn(f"Projeto '{project['name']}' do Plane: será APAGADO com {cards} card(s)")
     else:
-        print("DISABLE takes the app off the cluster and keeps its data")
+        info("DISABLE tira o app do cluster e mantém os dados")
+    done("Verificações concluídas")
 
 
 def disable_pr():
+    step("Pull request de desativação", f"Abre o PR que tira {NAME} do cluster. Os dados não são tocados.")
     env = github()
     if not listed(env):
-        print(f"{NAME} is not in apps.yaml anymore: nothing to disable")
+        skip(f"{NAME} não está mais no apps.yaml: nada para desativar")
         return out(pull_request="")
     with tempfile.TemporaryDirectory() as tmp:
         url = branch_with(env, tmp, f"app/{NAME}-disable", ["disable", NAME], f"🔧 chore: disable the {NAME} app",
                           f"Takes {NAME} off the cluster; its data is kept. Opened by the Kestra flow remove-app.")
-    print(f"pull request: {url}" if url else "already disabled on main")
+    if url:
+        done(f"Pull request pronto para revisão: {url}")
+    else:
+        skip("O app já está desativado na main")
     out(pull_request=url)
 
 
@@ -129,30 +140,35 @@ def startpage_unlink():
         return kept if len(kept) < len(links) else None
 
     if newapp.startpage_links(remove):
-        print(f"startpage: link of {NAME} removed")
+        done(f"Startpage: link de {NAME} removido")
+    else:
+        skip("Startpage: nenhum link para remover")
 
 
 def disable():
+    step("Retirada do cluster", "Junta o PR aprovado, espera o Argo CD remover o app e tira o link da Startpage.")
     env = github()
     merge(env, os.environ.get("REMOVE_PR", ""))
+    info(f"Esperando o deployment de {NAME} sumir do cluster (limite de 15 minutos)")
     for attempt in range(60):   # Argo CD polls main every 3 minutes
         r = run(["kubectl", "get", "deployment", "-n", NAME, "-o", "name"], check=False)
         if r.returncode == 0 and not r.stdout.strip():
-            print(f"{NAME} is off the cluster")
+            done(f"{NAME} saiu do cluster")
             startpage_unlink()
             return
         newapp.waiting(attempt, f"Esperando o Argo CD remover o app {NAME} do cluster", newapp.argocd("root"))
         time.sleep(15)
-    fail(f"{NAME} is still running after 15 minutes; check the root app in Argo CD")
+    fail(f"{NAME} ainda está rodando depois de 15 minutos; veja o app root no Argo CD")
 
 
 def purge():
+    step("Destruição dos dados", "Só no modo delete: faz o dump final e apaga banco, bucket, chave e item do 1Password.")
     if MODE != "delete":
-        print("mode disable: data kept")
+        skip("Modo disable: os dados são mantidos")
         return out(pull_request="")
     env = github()
     if not listed(env):
-        print(f"{NAME} is not in apps.yaml anymore: data already removed")
+        skip(f"{NAME} não está mais no apps.yaml: os dados já foram removidos")
         return out(pull_request="")
     final = pathlib.Path.cwd() / "purged"   # kept as an output file of the execution
     with tempfile.TemporaryDirectory() as tmp:
@@ -161,6 +177,7 @@ def purge():
                           f"Data of {NAME} destroyed by the Kestra flow remove-app; this removes its files.",
                           {"GARAGE_ADMIN_TOKEN": secret("Garage admin token"), "APP_PURGE_DIR": str(final)})
     merge(env, url)
+    done(f"Dados de {NAME} destruídos")
     out(pull_request=url)
 
 
@@ -172,11 +189,13 @@ def unsubscribe_feed():
     for feed in subscriptions():
         if feed["url"] == newapp.feed_url():
             call("/subscription/edit", {"ac": "unsubscribe", "s": feed["id"], "T": call("/token").strip()})
-            print("freshrss: release feed removed")
+            done("FreshRSS: feed de releases removido")
 
 
 def unregister():
     """The opposite of create-app's register: Plane project and wiki pages."""
+    step("Limpeza dos registros", "Apaga (delete) ou marca como desativado (disable) o que o create-app criou.")
+    info("Tratando as páginas do app na Wiki.js")
     today = datetime.date.today().isoformat()
     auth = newapp.wiki_key()
     pages = wiki_pages(auth)
@@ -184,29 +203,34 @@ def unregister():
         site = http(f"{WIKI}/_api/sites/current", auth)["id"]
     for path, page, ours in pages:
         if not ours:
-            print(f"wiki: {path} kept (not made by create-app)")
+            skip(f"Wiki: {path} mantida (não foi criada pelo create-app)")
         elif MODE == "delete":
             http(f"{WIKI}/_api/sites/{site}/pages/{page['id']}", auth, method="DELETE")
-            print(f"wiki: {path} deleted")
+            done(f"Wiki: {path} apagada")
         else:
             mark = f"Página {MARK.format('a')}."
             result = newapp.wiki_tool(auth, "update_page", {
                 "path": path, "baseVersionId": page["versionId"], "reason": "App desativado pelo flow remove-app.",
                 "edits": [{"oldText": mark, "newText": f"{mark}\n> **App desativado em {today}.**"}]})
-            print(f"wiki: {path} " + ("not marked: " + result["content"][0]["text"][:200] if result.get("isError") else "marked as disabled"))
+            if result.get("isError"):
+                warn(f"Wiki: {path} não foi marcada: {result['content'][0]['text'][:200]}")
+            else:
+                done(f"Wiki: {path} marcada como desativada")
 
     if MODE == "delete":
+        info("Removendo o feed de releases do FreshRSS")
         unsubscribe_feed()
+    info("Tratando o projeto do app no Plane")
     base, key, item = newapp.plane()
     project = plane_project(base, key)
     if not project:
-        print("plane: no project made by create-app")
+        skip("Plane: nenhum projeto criado pelo create-app")
     elif MODE == "delete":
         http(f"{base}/projects/{project['id']}/", key, method="DELETE")
-        print(f"plane: project '{project['name']}' deleted")
+        done(f"Plane: projeto '{project['name']}' apagado")
     else:
         http(f"{base}/projects/{project['id']}/archive/", key, method="POST")
-        print(f"plane: project '{project['name']}' archived")
+        done(f"Plane: projeto '{project['name']}' arquivado")
     if MODE == "delete":   # the card stays as history, cancelled
         homelab = next(p for p in http(f"{base}/projects/", key)["results"] if p["identifier"] == item("board"))["id"]
         issues = http(f"{base}/projects/{homelab}/issues/?per_page=100&order_by=-created_at", key)["results"]
@@ -215,24 +239,26 @@ def unregister():
             if issue["name"] == f"Novo app: {NAME}":
                 http(f"{base}/projects/{homelab}/issues/{issue['id']}/", key,
                      {"state": next(s["id"] for s in states if s["group"] == "cancelled")}, method="PATCH")
-                print("plane: 'new app' card cancelled")
+                done("Plane: card 'Novo app' movido para cancelado")
 
 
 def repository():
+    step("Repositório no GitHub", "Só apaga se o modo for delete e você tiver marcado essa opção no Resume.")
     if MODE != "delete" or not DELETE_REPOSITORY:
-        print("repository kept")
+        skip("Repositório mantido")
         return
     env = github()
     full = f"{OWNER}/{NAME}"
     repo = api(env, f"repos/{full}", missing_ok=True)
     if repo is None:
-        print(f"{full} does not exist")
+        skip(f"{full} não existe")
         return
     # only a repository that was generated from a template, never a template itself
     if repo.get("is_template") or not repo.get("template_repository"):
-        fail(f"{full} was not generated from a template: delete it by hand if that is really wanted")
+        fail(f"{full} não foi criado de um template: se quiser mesmo, apague à mão")
+    info(f"Apagando o repositório {full}")
     api(env, f"repos/{full}", "DELETE")
-    print(f"repository {full} deleted (its image in ghcr.io stays: delete the package by hand)")
+    done(f"Repositório {full} apagado (a imagem no ghcr.io fica: apague o pacote à mão)")
 
 
 if __name__ == "__main__":

@@ -13,20 +13,34 @@ tasks:
     commands:
       - |
         problems=0
-        report() { echo "PROBLEM: $1"; problems=$((problems+1)); }
+        report() { echo "❌ $1"; problems=$((problems+1)); }
+        echo "▶️ Checagem de saúde do cluster: deployments, certificados e endereços dos apps"
+        echo "🔹 1/3 Conferindo se todo deployment está com todas as réplicas prontas"
+        checked=0
         while read -r ns name want ready; do
-          [ "${ready:-0}" = "$want" ] || report "$ns/$name has ${ready:-0} of $want replicas ready"
+          checked=$((checked+1))
+          [ "${ready:-0}" = "$want" ] || report "$ns/$name está com ${ready:-0} de $want réplicas prontas"
         done <<< "$(kubectl get deployments -A -o jsonpath='{range .items[*]}{.metadata.namespace}{" "}{.metadata.name}{" "}{.spec.replicas}{" "}{.status.readyReplicas}{"\n"}{end}')"
+        echo "   $checked deployment(s) conferido(s)"
+        echo "🔹 2/3 Procurando certificados que vencem em menos de 21 dias"
+        checked=0
         limit=$(date -u -d '+21 days' +%Y-%m-%dT%H:%M:%SZ)
         while read -r ns name until; do
           [ -z "$name" ] && continue
-          [[ "$until" > "$limit" ]] || report "certificate $ns/$name expires $until"
+          checked=$((checked+1))
+          [[ "$until" > "$limit" ]] || report "certificado $ns/$name vence em $until"
         done <<< "$(kubectl get certificates -A -o jsonpath='{range .items[*]}{.metadata.namespace}{" "}{.metadata.name}{" "}{.status.notAfter}{"\n"}{end}')"
+        echo "   $checked certificado(s) conferido(s)"
+        echo "🔹 3/3 Chamando cada endereço publicado no gateway"
         for host in $(kubectl get httproutes -A -o jsonpath='{range .items[*]}{.spec.hostnames[*]}{"\n"}{end}' | tr ' ' '\n' | sort -u); do
           # availability only (no credentials sent): the internal CA is not in the image
-          case "$host" in duplicati.*) continue ;; esac   # stack disabled on purpose, route kept
+          case "$host" in duplicati.*) echo "   ⏭️ $host: stack desativada de propósito"; continue ;; esac
           code=$(curl -sk -o /dev/null -m 15 -w '%{http_code}' "https://$host/")
-          case "$code" in 000|5*) report "https://$host answered $code" ;; esac
+          case "$code" in
+            000) report "https://$host não respondeu" ;;
+            5*) report "https://$host respondeu $code" ;;
+            *) echo "   https://$host respondeu $code" ;;
+          esac
         done
-        echo "$problems problem(s)"
+        if [ "$problems" = 0 ]; then echo "✅ Tudo saudável"; else echo "❌ $problems problema(s), listados acima"; fi
         [ "$problems" = 0 ]

@@ -95,11 +95,11 @@ def ensure_database(name, password):
     # name is validated and password is hex, so both are safe inside quotes.
     if psql(f"SELECT 1 FROM pg_roles WHERE rolname = '{name}';") != "1":
         psql(f"CREATE ROLE \"{name}\" LOGIN PASSWORD '{password}';")
-        print(f"postgres: role {name} created")
+        print(f"✅ PostgreSQL: usuário {name} criado")
     if not database_exists(name):
         psql(f'CREATE DATABASE "{name}" OWNER "{name}";\nSET ROLE "{name}";\n'
              f'REVOKE CONNECT, TEMPORARY ON DATABASE "{name}" FROM PUBLIC;')
-        print(f"postgres: database {name} created")
+        print(f"✅ PostgreSQL: banco {name} criado")
 
 
 # --- Garage ------------------------------------------------------------------------------------------------------
@@ -128,12 +128,12 @@ def ensure_bucket(name, item):
     bucket = garage(f"/v2/GetBucketInfo?globalAlias={name}", missing_ok=True)
     if bucket is None:
         bucket = garage("/v2/CreateBucket", {"globalAlias": name})
-        print(f"garage: bucket {name} created")
+        print(f"✅ Garage: bucket {name} criado")
     fields = {}
     if not item.get("s3_access_key"):
         key = garage("/v2/CreateKey", {"name": f"app-{name}"})
         fields = {"s3_access_key": key["accessKeyId"], "s3_secret_key": key["secretAccessKey"]}
-        print(f"garage: key app-{name} created")
+        print(f"✅ Garage: chave app-{name} criada")
     key_id = fields.get("s3_access_key") or item["s3_access_key"]
     if not any(k["accessKeyId"] == key_id and k["permissions"].get("write") for k in bucket.get("keys", [])):
         garage("/v2/AllowBucketKey", {"bucketId": bucket["id"], "accessKeyId": key_id,
@@ -146,7 +146,7 @@ def write(path, text):
     path.parent.mkdir(parents=True, exist_ok=True)
     if not path.exists() or path.read_text() != text:
         path.write_text(text)
-        print(f"file: {path.relative_to(ROOT)}")
+        print(f"📝 Arquivo gravado: {path.relative_to(ROOT)}")
 
 
 def seal(name, data, secret=None, kind="Opaque", filename="secret.sealed.yaml"):
@@ -246,7 +246,7 @@ spec:
 def new(args):
     name, apps = args.name, load()
     if not NAME.match(name) or (name not in apps and (name in RESERVED or (ROOT / f"k8s/{name}").exists())):
-        sys.exit(f"invalid, reserved or already used name: {name}")
+        sys.exit(f"nome inválido, reservado ou já usado: {name}")
     app = apps.get(name) or {
         "title": args.title or name, "description": args.description or "",
         "image": args.image or f"ghcr.io/frankjuniorr/{name}", "version": args.version,
@@ -261,36 +261,41 @@ def new(args):
     save(apps)
     data = {}
     if app.get("database") or app.get("bucket"):
+        print(f"🔹 Lendo as credenciais do app {name} no 1Password")
         item = op_item(name)
         exists, item = item is not None, item or {}
         fields = {}
         if app.get("database") and not item.get("db_password"):
             fields["db_password"] = secrets.token_hex(24)
         if app.get("bucket"):
+            print(f"🔹 Garantindo o bucket {name} e a chave no Garage")
             fields.update(ensure_bucket(name, item))
         if fields:
             op_save(name, fields, exists)   # before the database: a password is never set and then lost
             item.update(fields)
         if app.get("database"):
+            print(f"🔹 Garantindo o banco {name} no PostgreSQL")
             ensure_database(name, item["db_password"])
             data["DATABASE_URL"] = f"postgres://{name}:{item['db_password']}@{HOST}:5432/{name}?sslmode=disable"
         if app.get("bucket"):
             data.update(S3_ENDPOINT=f"http://{HOST}:3900", S3_REGION="garage", S3_BUCKET=name,
                         S3_ACCESS_KEY=item["s3_access_key"], S3_SECRET_KEY=item["s3_secret_key"])
     if app.get("private"):
+        print("🔹 Selando o token que permite ao cluster baixar a imagem privada")
         seal_pull_secret(name)
+    print("🔹 Selando os secrets e gerando os arquivos do chart")
     files(name, app, seal(name, data) if data else None)
     if app.get("published") is False:
-        print(f"{name}: ready, not published (no release yet). Publish with the release-app flow.")
+        print(f"✅ {name}: tudo preparado, ainda sem publicação (não há release). Publique com o flow release-app.")
     else:
-        print(f"{name}: ready. Commit, open a pull request and merge it; then https://{name}.{DOMAIN}")
+        print(f"✅ {name}: pronto. Faça commit, abra o PR e junte; depois acesse https://{name}.{DOMAIN}")
 
 
 def publish(args):
     apps = load()
     app = apps.get(args.name)
     if not app or app.get("disabled"):
-        sys.exit(f"{args.name} is not an enabled app of apps.yaml")
+        sys.exit(f"{args.name} não é um app ativo do apps.yaml")
     app.pop("published", None)
     save(apps)
     values = ROOT / f"k8s/{args.name}/values.yaml"
@@ -301,11 +306,11 @@ def publish(args):
 def disable(args):
     apps = load()
     if args.name not in apps:
-        sys.exit(f"{args.name} is not in apps.yaml")
+        sys.exit(f"{args.name} não está no apps.yaml")
     apps[args.name]["disabled"] = True
     save(apps)
     (ROOT / f"k8s/apps/{args.name}.yaml").unlink(missing_ok=True)
-    print(f"{args.name}: disabled once merged (data kept). `just app-new {args.name}` brings it back.")
+    print(f"✅ {args.name}: sai do ar quando o PR for juntado (dados mantidos). `just app-new {args.name}` traz de volta.")
 
 
 def s3(item, name, *args):
@@ -348,10 +353,10 @@ def archive_dump(name, dump):
         path = f"dumps/{name}-{datetime.datetime.now():%Y%m%d-%H%M%S}.sql"
         s3_call(key, f"{ARCHIVE}/{path}", dump, "PUT")
         if s3_call(key, f"{ARCHIVE}/{path}") != dump:
-            sys.exit("the archived dump does not match, nothing removed")
+            sys.exit("o dump arquivado não confere, nada foi apagado")
     finally:
         garage(f"/v2/DeleteKey?id={key['accessKeyId']}", {}, missing_ok=True)
-    print(f"garage: final dump kept in {ARCHIVE}/{path} for {ARCHIVE_DAYS} days")
+    print(f"✅ Garage: dump final guardado em {ARCHIVE}/{path} por {ARCHIVE_DAYS} dias")
 
 
 def empty_bucket(name, item):
@@ -363,44 +368,46 @@ def empty_bucket(name, item):
             return
         for key in keys:
             s3(item, name, "-X", "DELETE", f"http://{HOST}:3900/{name}/{urllib.parse.quote(key)}")
-        print(f"garage: {len(keys)} object(s) removed")
+        print(f"🔹 Garage: {len(keys)} objeto(s) apagado(s)")
 
 
 def purge(args):
     name, apps = args.name, load()
     if name not in apps:
-        sys.exit(f"{name} is not in apps.yaml (only apps created by this script can be purged)")
+        sys.exit(f"{name} não está no apps.yaml (só apps criados por este script podem ser apagados)")
     if not apps[name].get("disabled") and apps[name].get("published") is not False:
-        sys.exit(f"disable {name} first and merge it, so nothing is writing to its data")
+        sys.exit(f"desative {name} antes e junte o PR, para nada estar gravando nos dados")
     if run(kubectl("get", "namespace", name), check=False).returncode == 0 and \
             run(kubectl("get", "deployment", "-n", name, "-o", "name")).stdout.strip():
-        sys.exit(f"{name} is still running: merge the disable first")
+        sys.exit(f"{name} ainda está rodando: junte antes o PR de desativação")
     typed = args.confirm if args.confirm is not None else input(f"Type the app name to destroy its data ({name}): ")
     if typed != name:
-        sys.exit("name does not match, nothing removed")
+        sys.exit("o nome não confere, nada foi apagado")
     app, item = apps[name], op_item(name) or {}
     if app.get("database") and database_exists(name):
         # Final dump as the app itself; kept outside the repository.
         folder = pathlib.Path(os.environ.get("APP_PURGE_DIR", "~/homelab-purged")).expanduser()
         folder.mkdir(mode=0o700, parents=True, exist_ok=True)
         out = folder / f"{name}-{datetime.date.today():%Y%m%d}.sql"
+        print(f"🔹 Gerando o dump final do banco {name} antes de apagar")
         cmd = f"IFS= read -r PGPASSWORD; export PGPASSWORD; exec pg_dump -h {HOST} -U {name} -d {name}"
         dump = run(inside(["sh", "-c", cmd]), stdin=item["db_password"] + "\n").stdout
         out.touch(mode=0o600)
         out.write_text(dump)
-        print(f"postgres: final dump in {out}")
+        print(f"✅ PostgreSQL: dump final salvo em {out}")
         archive_dump(name, dump)
         psql(f'SET ROLE "{name}";\nDROP DATABASE "{name}" WITH (FORCE);')
         psql(f'DROP ROLE "{name}";')
-        print("postgres: database and role removed")
+        print("✅ PostgreSQL: banco e usuário apagados")
     if app.get("bucket"):
+        print(f"🔹 Esvaziando e apagando o bucket {name}")
         bucket = garage(f"/v2/GetBucketInfo?globalAlias={name}", missing_ok=True)
         if bucket:
             empty_bucket(name, item)   # the nightly mirror on netuno keeps its copy
             garage(f"/v2/DeleteBucket?id={bucket['id']}", {})
         if item.get("s3_access_key"):
             garage(f"/v2/DeleteKey?id={item['s3_access_key']}", {}, missing_ok=True)
-        print("garage: bucket and key removed")
+        print("✅ Garage: bucket e chave apagados")
     if item:
         run(["op", "item", "delete", f"app {name}", "--vault", VAULT, "--archive"])
     shutil.rmtree(ROOT / f"k8s/{name}", ignore_errors=True)
@@ -409,8 +416,8 @@ def purge(args):
     save(apps)
     if run(kubectl("get", "namespace", name), check=False).returncode == 0 and \
             run(kubectl("delete", "namespace", name, "--ignore-not-found"), check=False).returncode:   # CreateNamespace leaves it behind
-        print(f"note: could not delete the namespace {name}")
-    print(f"{name}: purged. Commit the removal.")
+        print(f"⚠️ Não consegui apagar o namespace {name}")
+    print(f"✅ {name}: dados destruídos. Falta o commit da remoção.")
 
 
 def main():

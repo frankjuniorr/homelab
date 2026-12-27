@@ -17,11 +17,14 @@ tasks:
     commands:
       - |
         set -e
+        echo "▶️ O flow $NAMESPACE.$FLOW falhou (execução $EXECUTION): avisando o celular"
+        echo "🔹 Lendo o endereço do webhook do Home Assistant no 1Password"
         url=$(op item get "Home Assistant webhook" --vault "Homelab | Kestra" --fields url --reveal)
         link="https://kestra.frank.lab.io/ui/main/executions/$NAMESPACE/$FLOW/$EXECUTION/logs"
+        echo "🔹 Enviando a notificação com o link do log: $link"
         printf 'url = "%s"\n' "$url" | curl -sS --fail -m 30 -K - -H 'Content-Type: application/json' \
           -d "{\"flow\":\"$FLOW\",\"message\":\"Uma execução falhou. Toque para ver o log.\",\"url\":\"$link\"}"
-        echo "phone notified about $NAMESPACE.$FLOW"
+        echo "✅ Celular avisado sobre a falha de $NAMESPACE.$FLOW"
 triggers:
   - id: any_homelab_failure
     type: io.kestra.plugin.core.trigger.Flow
