@@ -17,3 +17,19 @@ apps:
     private: true
     frontend: false
     published: false
+  gauss:
+    title: GAUSS
+    description: 'Guia Anual Unificado de Solenidades e Suspensões: feriados, calendário
+      lunar e contagem até a próxima folga'
+    image: ghcr.io/frankjuniorr/gauss
+    version: 0.1.0
+    database: true
+    bucket: false
+    resources:
+      requests:
+        cpu: 20m
+        memory: 64Mi
+      limits:
+        cpu: 500m
+        memory: 256Mi
+    published: false
