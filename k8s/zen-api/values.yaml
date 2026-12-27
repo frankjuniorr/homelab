@@ -17,4 +17,4 @@ env:
 pullSecretName: ghcr-pull
 secretName: zen-api-env
 podAnnotations:
-  checksum/env: 49a88504a16570d6
+  checksum/env: c42e0a6574bf4f23

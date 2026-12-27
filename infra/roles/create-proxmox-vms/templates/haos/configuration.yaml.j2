@@ -5,6 +5,12 @@
 # Loads default set of integrations. Do not remove.
 default_config:
 
+# the agenda carries the titles of the day's tasks: keep them out of the history
+recorder:
+  exclude:
+    entities:
+      - sensor.agenda_do_dia
+
 # Load frontend themes from the themes folder
 frontend:
   themes: !include_dir_merge_named themes
@@ -85,6 +91,17 @@ template:
           itens: "{% raw %}{{ trigger.event.data.itens }}{% endraw %}"
 
 rest:
+  - resource: "https://zen-api.{{ haos_homelab_domain }}/api/agenda"
+    headers:
+      Authorization: !secret zen_api_authorization
+    verify_ssl: false
+    scan_interval: 600
+    timeout: 30
+    sensor:
+      - name: "Agenda do dia"
+        unique_id: zen_agenda
+        value_template: "{% raw %}{{ value_json.data }}{% endraw %}"
+        json_attributes: [lua, feriados, tarefas, concluidas, habitos]
   - resource: "https://zen-api.{{ haos_homelab_domain }}/api/feriados"
     headers:
       Authorization: !secret zen_api_authorization

@@ -29,6 +29,9 @@ apps:
       ANTHROPIC_API_KEY:
         item: Zen API - Anthropic
         field: credential
+      TICKTICK_TOKEN:
+        item: Zen API - TickTick
+        field: credential
       ZEN_CA_PEM:
         item: Homelab - Root CA
         field: certificate
