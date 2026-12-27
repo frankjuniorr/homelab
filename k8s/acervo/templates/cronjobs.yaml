@@ -38,6 +38,10 @@ spec:
               envFrom:
                 - secretRef:
                     name: {{ $.Values.secretName }}
+                {{- with get $.Values.jobSecrets . }}
+                - secretRef:
+                    name: {{ . }}
+                {{- end }}
               resources:
                 {{- toYaml $.Values.resources | nindent 16 }}
               securityContext:
