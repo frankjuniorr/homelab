@@ -116,7 +116,7 @@ rest:
       - name: "Zen Proximo Feriado"
         unique_id: zen_proximo_feriado
         value_template: "{% raw %}{{ value_json.proximos[0].nome }}{% endraw %}"
-        json_attributes: [proximos]
+        json_attributes: [proximos, carnaval]
   - resource: "https://zen-api.{{ haos_homelab_domain }}/api/vinil"
     headers:
       Authorization: !secret zen_api_authorization
