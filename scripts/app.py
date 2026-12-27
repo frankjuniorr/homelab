@@ -28,7 +28,7 @@ def run(argv, stdin=None, check=True):
     if check and r.returncode:
         # PostgreSQL echoes the failing statement, which may carry a new role password
         message = re.sub(r"(PASSWORD\s+')[^'\n]*", r"\1***", r.stderr.strip())
-        sys.exit(f"{argv[0]} failed: {message[:600]}")
+        sys.exit(f"{argv[0]} falhou: {message[:600]}")
     return r
 
 
@@ -61,7 +61,7 @@ def op_item(name):
     if r.returncode:
         if "isn't an item" in r.stderr:
             return None
-        sys.exit(f"op failed: {r.stderr.strip()[:300]}")
+        sys.exit(f"o comando op falhou: {r.stderr.strip()[:300]}")
     return {f["label"]: f.get("value", "") for f in json.loads(r.stdout)["fields"]}
 
 
@@ -380,7 +380,7 @@ def purge(args):
     if run(kubectl("get", "namespace", name), check=False).returncode == 0 and \
             run(kubectl("get", "deployment", "-n", name, "-o", "name")).stdout.strip():
         sys.exit(f"{name} ainda está rodando: junte antes o PR de desativação")
-    typed = args.confirm if args.confirm is not None else input(f"Type the app name to destroy its data ({name}): ")
+    typed = args.confirm if args.confirm is not None else input(f"Digite o nome do app para destruir os dados ({name}): ")
     if typed != name:
         sys.exit("o nome não confere, nada foi apagado")
     app, item = apps[name], op_item(name) or {}
