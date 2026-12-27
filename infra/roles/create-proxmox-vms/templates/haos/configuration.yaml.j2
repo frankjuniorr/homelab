@@ -23,6 +23,15 @@ rest_command:
     url: "https://calm.{{ haos_homelab_domain }}/api/v1/{% raw %}{{ path }}{% endraw %}"
     verify_ssl: false
 
+{% if haos_workstation_ssh %}
+# Closes Spotify and turns the screen off on the workstation ("Dormir" script). The key is restricted on the
+# workstation to a single forced command, so the command sent here ("true") is ignored.
+shell_command:
+  workstation_sleep: >-
+    ssh -i /config/.ssh/id_workstation -o UserKnownHostsFile=/config/.ssh/known_hosts
+    -o BatchMode=yes -o ConnectTimeout=5 {{ haos_workstation_ssh }} true
+
+{% endif %}
 # CALM collection API (cluster, LAN only, no authentication), read-only sensors for the "Vinil" dashboard view.
 # verify_ssl is off because Home Assistant Core does not trust the homelab's internal CA.
 rest:
