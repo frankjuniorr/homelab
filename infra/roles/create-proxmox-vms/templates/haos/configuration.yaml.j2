@@ -39,6 +39,13 @@ rest_command:
       Authorization: !secret zen_api_authorization
     verify_ssl: false
     timeout: 60
+  zen_agenda_frase:
+    url: "https://zen-api.{{ haos_homelab_domain }}/api/agenda/frase"
+    method: post
+    headers:
+      Authorization: !secret zen_api_authorization
+    verify_ssl: false
+    timeout: 60
   zen_feriado_frase:
     url: "https://zen-api.{{ haos_homelab_domain }}/api/feriados/frase"
     method: post
