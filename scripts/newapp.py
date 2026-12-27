@@ -17,6 +17,7 @@ DOMAIN = os.environ.get("HOMELAB_DOMAIN", "frank.lab.io")
 VAULT = "Homelab | Kestra"
 CODE = pathlib.Path(__file__).resolve().parent.parent
 WIKI = "http://wikijs.wikijs.svc:3000"   # inside the cluster: the token never leaves it
+STARTPAGE = "http://startpage-api.startpage.svc:8080"   # no authentication, reachable from the Kestra pod
 # Marks what create-app made: remove-app only touches pages and Plane projects that carry it.
 MARK = "criad{} pelo flow `create-app`"
 BOT = ["-c", "user.name=homelab-kestra[bot]", "-c", "user.email=homelab-kestra@users.noreply.github.com"]
@@ -242,6 +243,29 @@ def http(url, key_header, body=None, method=None):
     with urllib.request.urlopen(req, timeout=60) as response:
         raw = response.read()
         return json.loads(raw) if raw else {}
+
+
+def startpage_links(change):
+    """Saves what change(links) returns (None: nothing to do) as the Startpage links; True when saved.
+
+    A Startpage problem only warns: it never fails a flow.
+    """
+    try:
+        for _ in range(5):
+            current = http(f"{STARTPAGE}/api/links", {})
+            links = change(current["links"])
+            if links is None:
+                return False
+            try:
+                http(f"{STARTPAGE}/api/links", {}, {"revision": current["revision"], "links": links}, method="PUT")
+                return True
+            except urllib.error.HTTPError as error:
+                if error.code != 409:   # 409: edited meanwhile, read again
+                    raise
+        print("WARNING: startpage not updated: the links kept changing")
+    except (Exception, SystemExit) as error:   # SystemExit: fail() of a helper called by change
+        print(f"WARNING: startpage not updated: {error}")
+    return False
 
 
 def wiki_key():
