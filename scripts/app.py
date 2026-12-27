@@ -19,6 +19,7 @@ OWNER = "frankjuniorr"
 PULL_ITEM = "GitHub - GHCR pull"
 PULL_SECRET = "ghcr-pull"
 NAME = re.compile(r"^[a-z][a-z0-9-]{1,30}$")
+ENV_NAME = re.compile(r"^[A-Z][A-Z0-9_]*$")
 RESERVED = {"acervo", "postgres", "provisioner", "kestra", "wikijs", "atuin", "calm", "startpage", "garage", "garage-console",
             "homepage", "argocd", "gateway", "external", "assets", "s3", "default"}
 
@@ -63,6 +64,17 @@ def op_item(name):
             return None
         sys.exit(f"o comando op falhou: {r.stderr.strip()[:300]}")
     return {f["label"]: f.get("value", "") for f in json.loads(r.stdout)["fields"]}
+
+
+def external_secret(variable, source):
+    """A field of another 1Password item, for what no script can generate (tokens of other services)."""
+    r = run(["op", "item", "get", source["item"], "--vault", VAULT, "--format", "json", "--reveal"], check=False)
+    if r.returncode:
+        sys.exit(f"{variable}: não consegui ler o item \"{source['item']}\" do cofre {VAULT}: {r.stderr.strip()[:300]}")
+    value = next((f.get("value", "") for f in json.loads(r.stdout)["fields"] if f.get("label") == source["field"]), "")
+    if not value:
+        sys.exit(f"{variable}: o item \"{source['item']}\" não tem o campo \"{source['field']}\"")
+    return value
 
 
 def op_save(name, fields, exists):
@@ -263,7 +275,12 @@ def new(args):
     apps[name] = app
     save(apps)
     data = {}
-    if app.get("database") or app.get("bucket"):
+    declared = app.get("secrets") or {}
+    for variable, source in declared.items():
+        if not ENV_NAME.match(variable) or not (source.get("generate") is True or {"item", "field"} <= set(source)):
+            sys.exit(f"secrets.{variable}: use NOME_EM_MAIUSCULAS com {{generate: true}} ou {{item, field}}")
+    generated = [v for v, source in declared.items() if source.get("generate")]
+    if app.get("database") or app.get("bucket") or generated:
         print(f"🔹 Lendo as credenciais do app {name} no 1Password")
         item = op_item(name)
         exists, item = item is not None, item or {}
@@ -273,6 +290,9 @@ def new(args):
         if app.get("bucket"):
             print(f"🔹 Garantindo o bucket {name} e a chave no Garage")
             fields.update(ensure_bucket(name, item))
+        for variable in generated:   # kept in the app item, so reapplying does not change it
+            if not item.get(variable):
+                fields[variable] = secrets.token_hex(32)
         if fields:
             op_save(name, fields, exists)   # before the database: a password is never set and then lost
             item.update(fields)
@@ -283,6 +303,11 @@ def new(args):
         if app.get("bucket"):
             data.update(S3_ENDPOINT=f"http://{HOST}:3900", S3_REGION="garage", S3_BUCKET=name,
                         S3_ACCESS_KEY=item["s3_access_key"], S3_SECRET_KEY=item["s3_secret_key"])
+        data.update({v: item[v] for v in generated})
+    for variable, source in declared.items():
+        if not source.get("generate"):
+            print(f"🔹 Lendo {variable} do item \"{source['item']}\" no 1Password")
+            data[variable] = external_secret(variable, source)
     if app.get("private"):
         print("🔹 Selando o token que permite ao cluster baixar a imagem privada")
         seal_pull_secret(name)

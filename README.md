@@ -103,7 +103,7 @@ just deploy            # infra → stacks
 | `just k8s-wikijs` | Seal the database connection and the first admin account of Wiki.js. |
 | `just k8s-kestra` | Seal the Kestra database connection, first login and 1Password service account token. |
 | `just kestra-flows` | Upload the flows of `k8s/kestra/flows` to Kestra (flows are never synced from `main`): create, release and remove apps, collect logs, health check. |
-| `just app-new <name> [--database] [--bucket]` | Create or reapply an app of `apps.yaml`: chart, Argo CD app, database, bucket and sealed secrets. |
+| `just app-new <name> [--database] [--bucket]` | Create or reapply an app of `apps.yaml`: chart, Argo CD app, database, bucket and sealed secrets (including the ones declared under `secrets:`, generated or read from 1Password). |
 | `just app-disable <name>` | Take the app off the cluster (after merge), keeping its data. |
 | `just app-purge <name>` | Destroy the data of a disabled app, after a final dump. |
 | `just k8s-garage-console` | Seal the login and Garage connections of the Garage Console. |
