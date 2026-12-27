@@ -48,6 +48,35 @@ def pull_request():
     out(pull_request=url)
 
 
+def favicon(host):
+    """Address of the app's own icon, or "" (the Startpage then draws the initial)."""
+    for path in ("favicon.svg", "favicon.ico"):
+        url = f"https://{host}/{path}"
+        code, _, kind = run(["curl", "-sk", "-m", "10", "-o", "/dev/null", "-w", "%{http_code} %{content_type}", url],
+                            check=False).stdout.partition(" ")
+        # a single page app answers 200 with HTML to any path; 64 is the Startpage's limit
+        if code == "200" and kind.startswith("image/") and len(url) <= 64:
+            return url
+    return ""
+
+
+def startpage_link(env, host):
+    """Puts the published app on the Startpage; a link already there is left as the user edited it."""
+    url = f"https://{host}"
+
+    def add(links):
+        if any(link["id"] == NAME or link["url"].rstrip("/") == url for link in links):
+            return None
+        with tempfile.TemporaryDirectory() as tmp:
+            app = entry(clone(env, REPO, pathlib.Path(tmp) / "homelab")) or {}
+        return links + [{"id": NAME, "group": "Cluster", "name": (app.get("title") or NAME)[:60], "url": url,
+                         "desc": (app.get("description") or "")[:120], "source": "", "monitor": True,
+                         "icon": favicon(host)}]
+
+    if newapp.startpage_links(add):
+        print(f"startpage: link to {url} added")
+
+
 def deploy():
     env = github()
     merge(env, os.environ.get("RELEASE_PR", ""))
@@ -68,6 +97,7 @@ def deploy():
         code = run(["curl", "-sk", "-m", "10", "-o", "/dev/null", "-w", "%{http_code}", f"https://{host}/healthz"], check=False).stdout
         if image.endswith(f":{VERSION}") and code == "200":
             print(f"https://{host} is up with {VERSION}")
+            startpage_link(env, host)
             return out(url=f"https://{host}")
         if not image:   # first publication: Argo CD only reads main every 3 minutes
             waiting(attempt, f"Esperando o Argo CD criar o app {NAME} no cluster (ele lê a main a cada 3 minutos)",

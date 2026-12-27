@@ -123,6 +123,15 @@ def disable_pr():
     out(pull_request=url)
 
 
+def startpage_unlink():
+    def remove(links):
+        kept = [link for link in links if link["id"] != NAME]
+        return kept if len(kept) < len(links) else None
+
+    if newapp.startpage_links(remove):
+        print(f"startpage: link of {NAME} removed")
+
+
 def disable():
     env = github()
     merge(env, os.environ.get("REMOVE_PR", ""))
@@ -130,6 +139,7 @@ def disable():
         r = run(["kubectl", "get", "deployment", "-n", NAME, "-o", "name"], check=False)
         if r.returncode == 0 and not r.stdout.strip():
             print(f"{NAME} is off the cluster")
+            startpage_unlink()
             return
         newapp.waiting(attempt, f"Esperando o Argo CD remover o app {NAME} do cluster", newapp.argocd("root"))
         time.sleep(15)
