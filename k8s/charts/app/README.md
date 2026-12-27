@@ -37,6 +37,7 @@ resources:
 # env: {NAME: value}
 # homepage: {name: App, description: "…", icon: mdi-application}   # card in the Homepage
 # secretName: <app>-env # Secret loaded as environment; ship it as a SealedSecret in the app chart
+# pullSecretName: ghcr-pull # private image: dockerconfigjson Secret, also sealed in the app chart
 ```
 
 A `Secret` is sealed in the app chart, not here (a library chart cannot read the app's files). Add the
