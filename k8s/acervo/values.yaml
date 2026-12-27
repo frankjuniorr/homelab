@@ -1,11 +1,14 @@
 image:
   repository: ghcr.io/frankjuniorr/acervo   # private package: pulled with the ghcr-pull secret
-  tag: "0.1.4"                              # published by the acervo repo (image/VERSION)
+  tag: "0.1.5"                              # published by the acervo repo (image/VERSION)
 
 secretName: acervo-env
+# extra environment of a single job
+jobSecrets:
+  zine: acervo-zine
 
 # One suspended CronJob per job. It is only the template of the Jobs that the Kestra flow creates.
-jobs: [publish, habits-monthly, habits-yearly, tasks-weekly, tasks-monthly,
+jobs: [publish, zine, habits-monthly, habits-yearly, tasks-weekly, tasks-monthly,
        prancheta-weekly, prancheta-monthly, prancheta-yearly]
 
 resources:

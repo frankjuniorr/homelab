@@ -70,6 +70,7 @@ Web and terminal interfaces for the Garage, from the [garage-console](https://gi
 - Chart `k8s/acervo` (namespace `acervo`): one suspended CronJob per job, used only as the template of the Jobs created by the Kestra flow `homelab.acervo.acervo-job` (schedules live in the flow; one execution at a time). The image comes from the private `acervo` repo; bump `image.tag` by hand.
 - Data in the Garage bucket `acervo` (key `app-acervo`), downloaded by each job and uploaded at the end; covered by the Garage mirror like every bucket.
 - `just k8s-acervo` seals `vault_acervo_ticktick_api_key`, `vault_acervo_openrouter_api_key`, `vault_acervo_plane_*`, `vault_acervo_github_read_token`, `vault_garage_acervo_access_key`/`_secret_key` and the registry token (1Password "Homelab | Local", "GitHub - Token GHCR Acervo").
+- Job `zine` (weekdays 07:00) is the only one that writes outside: it marks FreshRSS articles as read, so it must run in exactly one place. It alone gets the Secret `acervo-zine` (FreshRSS API and the mailbox it reads, `vault_acervo_freshrss_*`, `vault_acervo_user_email`, `vault_acervo_smtp_password`). Preview without publishing or marking: env `DIGEST_DRY_RUN=true` and `ZINE_HTML_DIR=/tmp/zine`.
 - Web: `web` Deployment (nginx, same config as the VPS portal) at `https://acervo.<domain>`; a sidecar mirrors `portal-site` from the bucket every 5 min with a read-only key (Secret `acervo-web`, `vault_garage_acervo_web_*`).
 - Kestra may create Jobs in that namespace (so it can reach its secrets) and nothing else there.
 
