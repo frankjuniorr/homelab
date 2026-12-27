@@ -2,7 +2,7 @@
 apps:
   zen-api:
     title: Zen API
-    description: ' O cérebro da casa: lógica e IA por trás do Home Assistant.'
+    description: 'O cérebro da casa: lógica e IA por trás do Home Assistant.'
     image: ghcr.io/frankjuniorr/zen-api
     version: 0.1.0
     database: false
@@ -15,4 +15,5 @@ apps:
         cpu: 500m
         memory: 256Mi
     private: true
+    frontend: false
     published: false

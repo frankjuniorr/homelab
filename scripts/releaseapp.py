@@ -78,6 +78,8 @@ def startpage_link(env, host):
             return None
         with tempfile.TemporaryDirectory() as tmp:
             app = entry(clone(env, REPO, pathlib.Path(tmp) / "homelab")) or {}
+        if app.get("frontend") is False:   # only an API: nothing to open in a browser
+            return None
         return links + [{"id": NAME, "group": "Cluster", "name": (app.get("title") or NAME)[:60], "url": url,
                          "desc": (app.get("description") or "")[:120], "source": "", "monitor": True,
                          "icon": favicon(host)}]

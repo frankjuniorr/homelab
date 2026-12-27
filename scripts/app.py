@@ -192,9 +192,10 @@ def files(name, app, secret_digest, version=None):
     # part of the app, so disabling it (Argo CD finalizer) takes the namespace away too
     write(chart / "templates/namespace.yaml", f"apiVersion: v1\nkind: Namespace\nmetadata:\n  name: {name}\n")
     doc = {"image": {"repository": app["image"], "tag": str(tag)}, "hostname": f"{name}.{DOMAIN}",
-           "homepage": {"name": app.get("title", name), "description": app.get("description", ""),
-                        "icon": app.get("icon", "mdi-application")},
            "resources": app["resources"]}
+    if app.get("frontend", True):   # an app without pages has no card in the Homepage
+        doc["homepage"] = {"name": app.get("title", name), "description": app.get("description", ""),
+                           "icon": app.get("icon", "mdi-application")}
     for key in ("port", "healthPath", "env"):
         if key in app:
             doc[key] = app[key]
@@ -255,6 +256,8 @@ def new(args):
     app.pop("disabled", None)
     if args.private:
         app["private"] = True
+    if args.backend_only:
+        app["frontend"] = False
     if args.unpublished and name not in load():
         app["published"] = False
     apps[name] = app
@@ -428,6 +431,7 @@ def main():
     n.add_argument("--image"); n.add_argument("--version", default="0.1.0")
     n.add_argument("--database", action="store_true"); n.add_argument("--bucket", action="store_true")
     n.add_argument("--private", action="store_true", help="private image: seal the pull secret")
+    n.add_argument("--backend-only", action="store_true", help="API without a front end: no Homepage card or Startpage link")
     n.add_argument("--unpublished", action="store_true", help="prepare everything but do not deploy yet")
     u = sub.add_parser("publish"); u.set_defaults(func=publish); u.add_argument("name"); u.add_argument("--version", required=True)
     d = sub.add_parser("disable"); d.set_defaults(func=disable); d.add_argument("name")
