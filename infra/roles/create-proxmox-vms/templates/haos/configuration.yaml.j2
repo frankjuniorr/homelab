@@ -10,10 +10,19 @@ recorder:
   exclude:
     entities:
       - sensor.agenda_do_dia
+{% if haos_workstation_ssh %}
+      # what is open on the workstation
+      - sensor.omarchy_pc
+{% endif %}
 
 # Load frontend themes from the themes folder
 frontend:
   themes: !include_dir_merge_named themes
+{% if haos_workstation_ssh %}
+  # the Omarchy logo as an icon ("omarchy:logo"); the file lives in /config/www, not in git
+  extra_module_url:
+    - /local/omarchy/icons.js
+{% endif %}
 
 automation: !include automations.yaml
 script: !include scripts.yaml
@@ -30,6 +39,15 @@ rest_command:
       Authorization: !secret zen_api_authorization
     content_type: application/json
     payload: '{% raw %}{"motivo": {{ motivo | to_json }}}{% endraw %}'
+    verify_ssl: false
+    timeout: 60
+  zen_omarchy_frase:
+    url: "https://zen-api.{{ haos_homelab_domain }}/api/omarchy/frase"
+    method: post
+    headers:
+      Authorization: !secret zen_api_authorization
+    content_type: application/json
+    payload: "{% raw %}{{ estado | to_json }}{% endraw %}"
     verify_ssl: false
     timeout: 60
   zen_vinil_frase:
@@ -73,12 +91,33 @@ rest_command:
     timeout: 60
 
 {% if haos_workstation_ssh %}
-# Actions on the workstation ("dormir", "laboratorio", "normal"). The key is restricted on the workstation to a
-# single script that only accepts those names.
+{% set workstation_ssh = 'ssh -i /config/.ssh/id_workstation -o UserKnownHostsFile=/config/.ssh/known_hosts -o BatchMode=yes -o ConnectTimeout=5 ' ~ haos_workstation_ssh %}
+# Actions on the workstation ("dormir", "laboratorio", "normal", "theme <name>", "bg <name>", "nightlight",
+# "daylight"). The key is restricted on the workstation to a single script that only accepts those.
 shell_command:
   workstation: >-
-    ssh -i /config/.ssh/id_workstation -o UserKnownHostsFile=/config/.ssh/known_hosts
-    -o BatchMode=yes -o ConnectTimeout=5 {{ haos_workstation_ssh }} {% raw %}{{ action }}{% endraw %}
+    {{ workstation_ssh }} {% raw %}{{ action }}{% endraw %}
+
+  # written beside and then moved, so a failed connection keeps the previous file
+  workstation_theme: >-
+    mkdir -p /config/themes && {{ workstation_ssh }} theme-yaml > /config/themes/omarchy.tmp
+    && grep -q primary-color /config/themes/omarchy.tmp && mv /config/themes/omarchy.tmp /config/themes/omarchy.yaml
+  workstation_wallpaper: >-
+    mkdir -p /config/www/omarchy && {{ workstation_ssh }} wallpaper > /config/www/omarchy/wallpaper.tmp
+    && test -s /config/www/omarchy/wallpaper.tmp && mv /config/www/omarchy/wallpaper.tmp /config/www/omarchy/wallpaper.jpg
+
+# The "Omarchy" dashboard view: what the workstation is doing, asked over the same SSH connection. No answer
+# means it is off, and everything built on it turns unavailable.
+command_line:
+  - sensor:
+      name: "Omarchy PC"
+      unique_id: omarchy_pc
+      command: >-
+        {{ workstation_ssh }} status 2>/dev/null || echo '{"ligado": false}'
+      scan_interval: 20
+      command_timeout: 15
+      value_template: "{% raw %}{{ 'ligado' if value_json.ligado else 'desligado' }}{% endraw %}"
+      json_attributes: [tema, temas, papel, papeis, papel_id, luz_tela, cpu, memoria, memoria_usada_gb, memoria_total_gb, disco, disco_livre_gb, monitores]
 
 {% endif %}
 # Read-only sensors: the holidays (GAUSS, through the Zen API) and, one request for the three of them, the
@@ -96,6 +135,74 @@ template:
           pergunta: "{% raw %}{{ trigger.event.data.pergunta }}{% endraw %}"
           resposta: "{% raw %}{{ trigger.event.data.resposta }}{% endraw %}"
           itens: "{% raw %}{{ trigger.event.data.itens }}{% endraw %}"
+{% if haos_workstation_ssh %}
+{% set on = "{{ is_state('sensor.omarchy_pc', 'ligado') }}" %}
+  - binary_sensor:
+      - name: "Omarchy computador"
+        unique_id: omarchy_computador
+        device_class: connectivity
+        state: "{{ on }}"
+    sensor:
+{% for label, key, icon in [('CPU', 'cpu', 'mdi:chip'), ('memoria', 'memoria', 'mdi:memory'), ('disco', 'disco', 'mdi:harddisk')] %}
+      - name: "Omarchy {{ label }}"
+        unique_id: omarchy_{{ key }}
+        icon: {{ icon }}
+        unit_of_measurement: "%"
+        state_class: measurement
+        availability: "{{ on }}"
+        state: "{% raw %}{{ state_attr('sensor.omarchy_pc', {% endraw %}'{{ key }}'{% raw %}) }}{% endraw %}"
+{% endfor %}
+    select:
+      - name: "Omarchy tema"
+        unique_id: omarchy_tema
+        icon: mdi:palette
+        availability: "{{ on }}"
+        state: "{% raw %}{{ state_attr('sensor.omarchy_pc', 'tema') }}{% endraw %}"
+        options: "{% raw %}{{ state_attr('sensor.omarchy_pc', 'temas') or [] }}{% endraw %}"
+        select_option:
+          - action: shell_command.workstation
+            data:
+              action: "theme {% raw %}{{ option }}{% endraw %}"
+          - action: homeassistant.update_entity
+            target:
+              entity_id: sensor.omarchy_pc
+      - name: "Omarchy papel de parede"
+        unique_id: omarchy_papel_de_parede
+        icon: mdi:wallpaper
+        availability: "{{ on }}"
+        state: "{% raw %}{{ state_attr('sensor.omarchy_pc', 'papel') }}{% endraw %}"
+        options: "{% raw %}{{ state_attr('sensor.omarchy_pc', 'papeis') or [] }}{% endraw %}"
+        select_option:
+          - action: shell_command.workstation
+            data:
+              action: "bg {% raw %}{{ option }}{% endraw %}"
+          - action: homeassistant.update_entity
+            target:
+              entity_id: sensor.omarchy_pc
+    switch:
+{% for label, action, icon, light in [('Daylight', 'daylight', 'mdi:white-balance-sunny', 'diurna'), ('Nightlight', 'nightlight', 'mdi:weather-night', 'noturna')] %}
+      - name: "Omarchy {{ label }}"
+        unique_id: omarchy_{{ action }}
+        icon: {{ icon }}
+        availability: "{{ on }}"
+        state: "{% raw %}{{ is_state_attr('sensor.omarchy_pc', 'luz_tela', {% endraw %}'{{ light }}'{% raw %}) }}{% endraw %}"
+        turn_on:
+          - action: shell_command.workstation
+            data:
+              action: {{ action }}
+          - action: homeassistant.update_entity
+            target:
+              entity_id: sensor.omarchy_pc
+        # they are buttons: turning the active one off changes nothing
+        turn_off: []
+{% endfor %}
+    # the address changes only after the new file is in place (input_text set by the automation)
+    image:
+      - name: "Omarchy foto do papel de parede"
+        unique_id: omarchy_foto_papel
+        availability: "{{ on }}"
+        url: "http://127.0.0.1/local/omarchy/wallpaper.jpg?v={% raw %}{{ states('input_text.omarchy_papel_baixado') }}{% endraw %}"
+{% endif %}
 
 rest:
   - resource: "https://zen-api.{{ haos_homelab_domain }}/api/agenda"
