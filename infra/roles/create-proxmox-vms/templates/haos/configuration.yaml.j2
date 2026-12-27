@@ -122,6 +122,12 @@ rest:
         value_template: "{% raw %}{{ value_json.of_the_day['items'][0]['data']['title'] }}{% endraw %}"
         json_attributes_path: "$.of_the_day"
         json_attributes: [items, spotify_album_id, calm_version]
+      - name: "CALM Wishlist"
+        unique_id: calm_vinyl_wishlist
+        # absent until the Zen API sends it, and when Discogs does not answer
+        value_template: "{% raw %}{{ value_json.get('wishlist', {}).get('total') }}{% endraw %}"
+        json_attributes_path: "$.wishlist"
+        json_attributes: [items]
 
 # NOTE: since HA 2026.11 the `http:` block is migrated to .storage/http once and YAML is ignored afterwards
 # (and a leftover `http:` raises a repair issue). The reverse-proxy settings for Caddy are therefore
