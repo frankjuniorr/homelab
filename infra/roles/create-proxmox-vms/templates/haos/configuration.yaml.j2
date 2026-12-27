@@ -24,12 +24,12 @@ rest_command:
     verify_ssl: false
 
 {% if haos_workstation_ssh %}
-# Closes Spotify and turns the screen off on the workstation ("Dormir" script). The key is restricted on the
-# workstation to a single forced command, so the command sent here ("true") is ignored.
+# Actions on the workstation ("dormir", "indireta", "normal"). The key is restricted on the workstation to a
+# single script that only accepts those names.
 shell_command:
-  workstation_sleep: >-
+  workstation: >-
     ssh -i /config/.ssh/id_workstation -o UserKnownHostsFile=/config/.ssh/known_hosts
-    -o BatchMode=yes -o ConnectTimeout=5 {{ haos_workstation_ssh }} true
+    -o BatchMode=yes -o ConnectTimeout=5 {{ haos_workstation_ssh }} {% raw %}{{ action }}{% endraw %}
 
 {% endif %}
 # CALM collection API (cluster, LAN only, no authentication), read-only sensors for the "Vinil" dashboard view.

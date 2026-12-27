@@ -67,7 +67,7 @@ all:
       proxmox_vm_disk_size: "32G"
       proxmox_vm_tags: "homeassistant,haos"
 
-      # user@ip of the workstation the "Dormir" script puts to sleep over SSH (empty = disabled)
+      # user@ip of the workstation Home Assistant controls over SSH ("Dormir" and "Indireta"; empty = disabled)
       haos_workstation_ssh: ""
 
       # Samba app login (same login as Home Assistant); also used by `just mount-ha`
