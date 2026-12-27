@@ -16,7 +16,6 @@ apps:
         memory: 256Mi
     private: true
     frontend: false
-    published: false
     env:
       HA_URL: https://ha.frank.lab.io
       CALM_URL: https://calm.frank.lab.io
