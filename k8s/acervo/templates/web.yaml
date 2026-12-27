@@ -111,7 +111,7 @@ metadata:
     gethomepage.dev/group: Cluster
     gethomepage.dev/name: Acervo
     gethomepage.dev/description: Relatórios periódicos
-    gethomepage.dev/icon: mdi-archive
+    gethomepage.dev/icon: {{ .Values.web.icon | quote }}
     gethomepage.dev/href: "https://{{ .Values.web.hostname }}"
     gethomepage.dev/pod-selector: "app.kubernetes.io/name=acervo-web"
 spec:

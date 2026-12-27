@@ -14,6 +14,7 @@ resources:
 
 web:
   hostname: acervo.frank.lab.io
+  icon: https://home.frank.lab.io/icons/acervo.svg   # the Acervo mark, served by the Startpage
   image: nginxinc/nginx-unprivileged:1.31.7-alpine
   syncImage: rclone/rclone:1.76.1
   syncSeconds: 300
