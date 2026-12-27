@@ -9,7 +9,7 @@ import os, pathlib, re, sys, tempfile, time
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import newapp
-from newapp import OWNER, REPO, api, clone, fail, github, out, run, secret, waiting
+from newapp import OWNER, REPO, api, clone, done, fail, github, info, out, run, secret, skip, step, waiting, warn
 from removeapp import branch_with, entry, merge
 
 NAME = os.environ.get("RELEASE_NAME", "")
@@ -20,18 +20,22 @@ removeapp.NAME = NAME
 
 
 def check():
+    step("Verificações antes do release",
+         f"Confere a versão {VERSION}, o app {NAME} no apps.yaml e o repositório. Nada é alterado nesta etapa.")
     if not re.fullmatch(r"\d+\.\d+\.\d+", VERSION):
         fail("version: X.Y.Z")
     env = github()
+    info(f"Procurando {NAME} no apps.yaml da main")
     with tempfile.TemporaryDirectory() as tmp:
         app = entry(clone(env, REPO, pathlib.Path(tmp) / "homelab"))
     if app is None:
-        fail(f"{NAME} is not in apps.yaml")
+        fail(f"{NAME} não está no apps.yaml")
     if app.get("disabled"):
-        fail(f"{NAME} is disabled")
+        fail(f"{NAME} está desativado")
+    info(f"Conferindo se o repositório {OWNER}/{NAME} existe")
     if api(env, f"repos/{OWNER}/{NAME}", missing_ok=True) is None:
-        fail(f"the repository {OWNER}/{NAME} does not exist")
-    print(f"release {VERSION} of {NAME}" + (" (first publication)" if app.get("published") is False else ""))
+        fail(f"o repositório {OWNER}/{NAME} não existe")
+    done(f"Pronto para o release {VERSION} de {NAME}" + (" (primeira publicação)" if app.get("published") is False else ""))
 
 
 def tag():
@@ -39,12 +43,17 @@ def tag():
 
 
 def pull_request():
+    step("Pull request de publicação", f"Aponta o homelab para a versão {VERSION}. Só abre PR se algo mudar.")
     env = github()
+    info(f"Atualizando o chart de {NAME} no branch app/{NAME}-v{VERSION}")
     with tempfile.TemporaryDirectory() as tmp:
         url = branch_with(env, tmp, f"app/{NAME}-v{VERSION}", ["publish", NAME, "--version", VERSION],
                           f"🚀 chore({NAME}): publish {VERSION}",
                           f"Publishes {NAME} {VERSION} on the cluster. Opened by the Kestra flow release-app.")
-    print(f"pull request: {url}" if url else f"the homelab already points at {VERSION}: nothing to merge")
+    if url:
+        done(f"Pull request pronto para revisão: {url}")
+    else:
+        skip(f"O homelab já está na versão {VERSION}: nada para juntar (sem pausa de revisão)")
     out(pull_request=url)
 
 
@@ -74,10 +83,14 @@ def startpage_link(env, host):
                          "icon": favicon(host)}]
 
     if newapp.startpage_links(add):
-        print(f"startpage: link to {url} added")
+        done(f"Startpage: link para {url} adicionado")
+    else:
+        skip("Startpage: nenhum link novo para adicionar")
 
 
 def deploy():
+    step("Publicação no cluster",
+         f"Junta o PR (se houver), espera o Argo CD aplicar a versão {VERSION} e confere se o app responde.")
     env = github()
     merge(env, os.environ.get("RELEASE_PR", ""))
     full = f"{OWNER}/{NAME}"
@@ -85,18 +98,21 @@ def deploy():
     # so it stays off and this flow publishes each version.
     token = secret("GitHub - Homelab Deploy Token", optional=True)
     if token:
+        info("Ligando o deploy automático dos próximos releases no repositório do app")
         run(["gh", "secret", "set", "HOMELAB_DEPLOY_TOKEN", "--repo", full], stdin=token, env=env)
         if api(env, f"repos/{full}/actions/variables/HOMELAB_DEPLOY", missing_ok=True) is None:
             api(env, f"repos/{full}/actions/variables", "POST", {"name": "HOMELAB_DEPLOY", "value": "true"})
     else:
-        print("note: no deploy token in the Kestra vault, release each version with this flow")
+        warn("Sem token de deploy no cofre do Kestra: publique cada versão por este flow")
     host = f"{NAME}.{newapp.DOMAIN}"
+    info(f"Esperando a imagem {VERSION} no cluster e https://{host}/healthz responder 200 (limite de 20 minutos)")
     for attempt in range(80):
         image = run(["kubectl", "get", "deployment", "-n", NAME, "-o", "jsonpath={..image}"], check=False).stdout
         # availability only, no credentials sent: the internal CA is not in the image
         code = run(["curl", "-sk", "-m", "10", "-o", "/dev/null", "-w", "%{http_code}", f"https://{host}/healthz"], check=False).stdout
         if image.endswith(f":{VERSION}") and code == "200":
-            print(f"https://{host} is up with {VERSION}")
+            done(f"https://{host} no ar com a versão {VERSION}")
+            info("Conferindo o link do app na Startpage")
             startpage_link(env, host)
             return out(url=f"https://{host}")
         if not image:   # first publication: Argo CD only reads main every 3 minutes
@@ -107,7 +123,7 @@ def deploy():
         else:
             waiting(attempt, f"Versão {VERSION} no cluster; esperando https://{host} responder", newapp.argocd(NAME))
         time.sleep(15)
-    fail(f"https://{host} is not serving {VERSION} after 20 minutes; check the app in Argo CD")
+    fail(f"https://{host} não está servindo a versão {VERSION} depois de 20 minutos; veja o app no Argo CD")
 
 
 if __name__ == "__main__":

@@ -49,6 +49,7 @@ tasks:
     commands:
       - |
         set -e
+        echo "📥 Baixando o código do homelab na revisão fixada no upload do flow"
         git clone -q https://github.com/frankjuniorr/homelab.git code
         git -C code checkout -q __REVISION__
         python3 -u code/scripts/newapp.py check
@@ -67,6 +68,7 @@ tasks:
     commands:
       - |
         set -e
+        echo "📥 Baixando o código do homelab na revisão fixada no upload do flow"
         git clone -q https://github.com/frankjuniorr/homelab.git code
         git -C code checkout -q __REVISION__
         python3 -u code/scripts/newapp.py repo
@@ -85,6 +87,7 @@ tasks:
     commands:
       - |
         set -e
+        echo "📥 Baixando o código do homelab na revisão fixada no upload do flow"
         git clone -q https://github.com/frankjuniorr/homelab.git code
         git -C code checkout -q __REVISION__
         python3 -u code/scripts/newapp.py chart
@@ -115,6 +118,7 @@ tasks:
     commands:
       - |
         set -e
+        echo "📥 Baixando o código do homelab na revisão fixada no upload do flow"
         git clone -q https://github.com/frankjuniorr/homelab.git code
         git -C code checkout -q __REVISION__
         python3 -u code/scripts/newapp.py merge
@@ -134,6 +138,7 @@ tasks:
     commands:
       - |
         set -e
+        echo "📥 Baixando o código do homelab na revisão fixada no upload do flow"
         git clone -q https://github.com/frankjuniorr/homelab.git code
         git -C code checkout -q __REVISION__
         python3 -u code/scripts/newapp.py register

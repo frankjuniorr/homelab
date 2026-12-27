@@ -30,6 +30,7 @@ tasks:
     commands:
       - |
         set -e
+        echo "📥 Baixando o código do homelab na revisão fixada no upload do flow"
         git clone -q https://github.com/frankjuniorr/homelab.git code
         git -C code checkout -q __REVISION__
         python3 -u code/scripts/removeapp.py check
@@ -44,6 +45,7 @@ tasks:
     commands:
       - |
         set -e
+        echo "📥 Baixando o código do homelab na revisão fixada no upload do flow"
         git clone -q https://github.com/frankjuniorr/homelab.git code
         git -C code checkout -q __REVISION__
         python3 -u code/scripts/removeapp.py disable_pr
@@ -83,6 +85,7 @@ tasks:
     commands:
       - |
         set -e
+        echo "📥 Baixando o código do homelab na revisão fixada no upload do flow"
         git clone -q https://github.com/frankjuniorr/homelab.git code
         git -C code checkout -q __REVISION__
         python3 -u code/scripts/removeapp.py disable
@@ -98,6 +101,7 @@ tasks:
     commands:
       - |
         set -e
+        echo "📥 Baixando o código do homelab na revisão fixada no upload do flow"
         git clone -q https://github.com/frankjuniorr/homelab.git code
         git -C code checkout -q __REVISION__
         python3 -u code/scripts/removeapp.py purge
@@ -112,6 +116,7 @@ tasks:
     commands:
       - |
         set -e
+        echo "📥 Baixando o código do homelab na revisão fixada no upload do flow"
         git clone -q https://github.com/frankjuniorr/homelab.git code
         git -C code checkout -q __REVISION__
         python3 -u code/scripts/removeapp.py unregister
@@ -127,6 +132,7 @@ tasks:
     commands:
       - |
         set -e
+        echo "📥 Baixando o código do homelab na revisão fixada no upload do flow"
         git clone -q https://github.com/frankjuniorr/homelab.git code
         git -C code checkout -q __REVISION__
         python3 -u code/scripts/removeapp.py repository

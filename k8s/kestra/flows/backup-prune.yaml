@@ -25,20 +25,29 @@ tasks:
     commands:
       - |
         set -uo pipefail
+        echo "▶️ Retenção dos backups: mantém 7 diários, 4 semanais e 6 mensais em cada repositório restic"
         tmp=$(mktemp -d) || exit 1
         trap 'rm -rf "$tmp"' EXIT
         field() { op item get "Restic prune" --vault "Homelab | Kestra" --format json \
           | python3 -c 'import json,sys; sys.stdout.write(next(f["value"] for f in json.load(sys.stdin)["fields"] if f["label"] == sys.argv[1]))' "$1"; }
+        echo "🔹 Lendo a chave de limpeza no 1Password (item 'Restic prune')"
         field key > "$tmp/key.json" || exit 1
         export GOOGLE_APPLICATION_CREDENTIALS="$tmp/key.json" RESTIC_CACHE_DIR="$tmp/cache"
         dry=()
-        [ "$DRY_RUN" = true ] && dry=(--dry-run)
+        if [ "$DRY_RUN" = true ]; then
+          dry=(--dry-run)
+          echo "🧪 Simulação (dry_run): só lista o que seria apagado"
+        fi
         status=0
         for origin in homelab local vps; do
-          echo "== $origin"
-          bucket=$(field "bucket_$origin") && password=$(field "password_$origin") || { status=1; continue; }
+          echo "📦 Repositório '$origin': aplicando a retenção e liberando espaço"
+          bucket=$(field "bucket_$origin") && password=$(field "password_$origin") \
+            || { echo "❌ '$origin': não consegui ler bucket e senha no 1Password"; status=1; continue; }
           # one repository failing does not stop the others
           RESTIC_REPOSITORY="gs:$bucket:/" RESTIC_PASSWORD="$password" \
-            restic forget --retry-lock 30m --prune --keep-daily 7 --keep-weekly 4 --keep-monthly 6 "${dry[@]}" || status=1
+            restic forget --retry-lock 30m --prune --keep-daily 7 --keep-weekly 4 --keep-monthly 6 "${dry[@]}" \
+            && echo "✅ '$origin': retenção aplicada" \
+            || { echo "❌ '$origin': o restic falhou (veja as linhas acima)"; status=1; }
         done
+        if [ "$status" = 0 ]; then echo "✅ Todos os repositórios processados"; else echo "❌ Pelo menos um repositório falhou"; fi
         exit "$status"

@@ -20,9 +20,13 @@ tasks:
     outputFiles: ["*.log"]
     commands:
       - |
+        echo "▶️ Coletando os logs do app '$APP' das últimas $SINCE"
+        echo "🔹 Listando os pods do namespace $APP"
         pods=$(kubectl get pods -n "$APP" -o jsonpath='{.items[*].metadata.name}')
-        [ -n "$pods" ] || { echo "no pods in $APP"; exit 1; }
+        [ -n "$pods" ] || { echo "❌ Nenhum pod no namespace $APP (confira o nome do app)"; exit 1; }
         for pod in $pods; do
+          echo "🔹 Baixando o log do pod $pod"
           kubectl logs -n "$APP" "$pod" --all-containers --prefix --timestamps --since="$SINCE" > "$pod.log"
-          echo "$pod: $(wc -l < "$pod.log") lines"
+          echo "✅ $pod: $(wc -l < "$pod.log") linhas"
         done
+        echo "📎 Os arquivos .log estão na aba Outputs desta execução"
