@@ -26,6 +26,22 @@ rest_command:
     payload: '{% raw %}{"motivo": {{ motivo | to_json }}}{% endraw %}'
     verify_ssl: false
     timeout: 60
+  zen_vinil_frase:
+    url: "https://zen-api.{{ haos_homelab_domain }}/api/vinil/frase"
+    method: post
+    headers:
+      Authorization: !secret zen_api_authorization
+    verify_ssl: false
+    timeout: 60
+  zen_pergunta:
+    url: "https://zen-api.{{ haos_homelab_domain }}/api/pergunta"
+    method: post
+    headers:
+      Authorization: !secret zen_api_authorization
+    content_type: application/json
+    payload: '{% raw %}{"pergunta": {{ pergunta | to_json }}}{% endraw %}'
+    verify_ssl: false
+    timeout: 60
 
 {% if haos_workstation_ssh %}
 # Actions on the workstation ("dormir", "indireta", "normal"). The key is restricted on the workstation to a
@@ -36,8 +52,23 @@ shell_command:
     -o BatchMode=yes -o ConnectTimeout=5 {{ haos_workstation_ssh }} {% raw %}{{ action }}{% endraw %}
 
 {% endif %}
-# Read-only sensors for the "Vinil" dashboard view, one request for the three of them.
+# Read-only sensors: the holidays (GAUSS, through the Zen API) and, one request for the three of them, the
+# "Vinil" dashboard view.
 rest:
+  - resource: "https://zen-api.{{ haos_homelab_domain }}/api/feriados"
+    headers:
+      Authorization: !secret zen_api_authorization
+    verify_ssl: false
+    scan_interval: 1800
+    binary_sensor:
+      - name: "Zen Dia Util"
+        unique_id: zen_dia_util
+        value_template: "{% raw %}{{ value_json.hoje.dia_util }}{% endraw %}"
+    sensor:
+      - name: "Zen Proximo Feriado"
+        unique_id: zen_proximo_feriado
+        value_template: "{% raw %}{{ value_json.proximos[0].nome }}{% endraw %}"
+        json_attributes: [proximos]
   - resource: "https://zen-api.{{ haos_homelab_domain }}/api/vinil"
     headers:
       Authorization: !secret zen_api_authorization
@@ -59,7 +90,7 @@ rest:
         unique_id: calm_vinyl_of_the_day
         value_template: "{% raw %}{{ value_json.of_the_day['items'][0]['data']['title'] }}{% endraw %}"
         json_attributes_path: "$.of_the_day"
-        json_attributes: [items, spotify_album_id]
+        json_attributes: [items, spotify_album_id, calm_version]
 
 # NOTE: since HA 2026.11 the `http:` block is migrated to .storage/http once and YAML is ignored afterwards
 # (and a leftover `http:` raises a repair issue). The reverse-proxy settings for Caddy are therefore
