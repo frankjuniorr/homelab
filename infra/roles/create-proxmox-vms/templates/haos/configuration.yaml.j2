@@ -93,7 +93,7 @@ rest_command:
 {% if haos_workstation_ssh %}
 {% set workstation_ssh = 'ssh -i /config/.ssh/id_workstation -o UserKnownHostsFile=/config/.ssh/known_hosts -o BatchMode=yes -o ConnectTimeout=5 ' ~ haos_workstation_ssh %}
 # Actions on the workstation ("dormir", "laboratorio", "normal", "theme <name>", "bg <name>", "nightlight",
-# "daylight"). The key is restricted on the workstation to a single script that only accepts those.
+# "daylight", "speedtest"). The key is restricted on the workstation to a single script that only accepts those.
 shell_command:
   workstation: >-
     {{ workstation_ssh }} {% raw %}{{ action }}{% endraw %}
@@ -117,7 +117,7 @@ command_line:
       scan_interval: 20
       command_timeout: 15
       value_template: "{% raw %}{{ 'ligado' if value_json.ligado else 'desligado' }}{% endraw %}"
-      json_attributes: [tema, temas, papel, papeis, papel_id, luz_tela, cpu, memoria, memoria_usada_gb, memoria_total_gb, disco, disco_livre_gb, monitores]
+      json_attributes: [tema, temas, papel, papeis, papel_id, luz_tela, cpu, memoria, memoria_usada_gb, memoria_total_gb, disco, disco_livre_gb, monitores, rede, teste]
 
 {% endif %}
 # Read-only sensors: the holidays (GAUSS, through the Zen API) and, one request for the three of them, the
@@ -152,6 +152,29 @@ template:
         availability: "{{ on }}"
         state: "{% raw %}{{ state_attr('sensor.omarchy_pc', {% endraw %}'{{ key }}'{% raw %}) }}{% endraw %}"
 {% endfor %}
+      # traffic right now, and the last speed test (asked for with the button)
+{% for label, source, key in [('download', 'rede', 'download'), ('upload', 'rede', 'upload'), ('teste download', 'teste', 'download'), ('teste upload', 'teste', 'upload')] %}
+      - name: "Omarchy {{ label }}"
+        unique_id: omarchy_{{ label | replace(' ', '_') }}
+        icon: mdi:{{ key }}
+        device_class: data_rate
+        unit_of_measurement: "Mbit/s"
+        state_class: measurement
+        availability: "{% raw %}{{ is_state('sensor.omarchy_pc', 'ligado') and (state_attr('sensor.omarchy_pc', {% endraw %}'{{ source }}'{% raw %}) or {}).get({% endraw %}'{{ key }}'{% raw %}) is not none }}{% endraw %}"
+        state: "{% raw %}{{ (state_attr('sensor.omarchy_pc', {% endraw %}'{{ source }}'{% raw %}) or {}).get({% endraw %}'{{ key }}'{% raw %}) }}{% endraw %}"
+{% endfor %}
+    button:
+      - name: "Omarchy testar velocidade"
+        unique_id: omarchy_testar_velocidade
+        icon: mdi:speedometer
+        availability: "{{ on }}"
+        press:
+          - action: shell_command.workstation
+            data:
+              action: speedtest
+          - action: homeassistant.update_entity
+            target:
+              entity_id: sensor.omarchy_pc
     select:
       - name: "Omarchy tema"
         unique_id: omarchy_tema
