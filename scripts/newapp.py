@@ -255,6 +255,68 @@ def release():
     done(f"Imagem ghcr.io/{full}:{VERSION} publicada")
 
 
+# what each generated file is, for the pull request description (matched by the end of the path)
+PR_FILES = {
+    "apps.yaml": "entrada do app, a fonte da verdade",
+    "Chart.yaml": "chart Helm, baseado no chart comum `k8s/charts/app`",
+    "values.yaml": "imagem, endereço, recursos e variáveis",
+    "templates/app.yaml": "Deployment, Service e rota no gateway",
+    "templates/namespace.yaml": "namespace do app",
+    "templates/secret.sealed.yaml": "conexões do app, cifradas (SealedSecret)",
+    "templates/pull.sealed.yaml": "token para baixar a imagem privada, cifrado (SealedSecret)",
+}
+
+
+def pr_body(files):
+    """Markdown description of the pull request that adds the app; `files` are the paths it changes."""
+    repository = f"https://github.com/{OWNER}/{NAME}"
+    yes_no = lambda on: "✅ sim" if on else "➖ não"
+    quote = "".join(f"> {line}\n" for line in DESCRIPTION.splitlines())
+    rows = [("Nome", f"`{NAME}`"),
+            ("Tipo", "⚙️ só back-end (API)" if BACKEND_ONLY else "🖥️ API e front-end"),
+            ("Repositório", f"[{OWNER}/{NAME}]({repository}) " + ("🔒 privado" if PRIVATE else "🌍 público")),
+            ("Template", f"[`{TEMPLATE}`](https://github.com/{OWNER}/{TEMPLATE})"),
+            ("Endereço (após o release)", f"`https://{NAME}.{DOMAIN}`"),
+            ("🐘 Banco PostgreSQL", yes_no(DATABASE)),
+            ("🪣 Bucket S3 (Garage)", yes_no(BUCKET))]
+    table = "\n".join(f"| {key} | {value} |" for key, value in rows)
+    listed = "\n".join(
+        f"- `{path}`" + next((f": {what}" for end, what in PR_FILES.items() if path.endswith(end)), "") for path in files)
+    secrets_check = "\n- [ ] Os arquivos `*.sealed.yaml` só têm valores cifrados" if any("sealed" in f for f in files) else ""
+    return f"""## 🚀 Novo app: {TITLE}
+
+{quote}
+### 📋 Ficha
+
+| Campo | Valor |
+| --- | --- |
+{table}
+
+### 📦 O que este PR adiciona
+
+{listed}
+
+> [!NOTE]
+> **Nada é publicado com este merge.** O app só vai para o cluster no primeiro release, pelo flow `release-app`.
+
+### 🔎 Para revisar
+
+- [ ] Nome, título e descrição estão certos (o nome vira repositório e endereço)
+- [ ] CPU e memória em `k8s/{NAME}/values.yaml` fazem sentido{secrets_check}
+
+### ⏭️ Próximos passos
+
+1. **Aprovar:** clicar em **Resume** na execução do `create-app`, no Kestra. O flow junta este PR e registra o app na wiki.
+2. **Desenvolver:** o código fica em [{OWNER}/{NAME}]({repository}).
+3. **Publicar:** rodar o flow `release-app`.
+
+Para desistir: **Kill** na execução e fechar este PR.
+
+---
+<sub>🤖 Aberto automaticamente pelo flow <code>create-app</code> do Kestra.</sub>
+"""
+
+
 def chart():
     step("Pull request no homelab",
          "Gera chart, banco, bucket e secrets do app em um branch e abre o PR. Nada é publicado no cluster.")
@@ -288,6 +350,7 @@ def chart():
         else:
             skip("Nenhum arquivo mudou neste branch: sem commit novo")
         ahead = run(["git", "rev-list", "--count", f"origin/main..{branch}"], cwd=work).stdout.strip()
+        files = run(["git", "diff", "--name-only", f"origin/main...{branch}"], cwd=work).stdout.split()
     if ahead == "0":
         skip("A main do homelab já tem este app: não há PR para abrir")
         return out(pull_request="")
@@ -296,8 +359,7 @@ def chart():
         info("Abrindo o pull request")
         url = run(["gh", "pr", "create", "--repo", REPO, "--base", "main", "--head", branch,
                    "--title", f"✨ feat(k8s): add the {NAME} app",
-                   "--body", f"Created by the Kestra flow from the template {TEMPLATE}: chart, Argo CD app"
-                             f"{', database' if DATABASE else ''}{', bucket' if BUCKET else ''}. Nothing is deployed until its first release (flow release-app)."],
+                   "--body", pr_body(files)],
                   env=env).stdout.strip()
     done(f"Pull request pronto para revisão: {url}")
     out(pull_request=url)
