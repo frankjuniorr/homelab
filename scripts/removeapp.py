@@ -25,8 +25,45 @@ def entry(work):
 
 
 def listed(env):
+    """The app's lines in apps.yaml on main, or None."""
     with tempfile.TemporaryDirectory() as tmp:
-        return entry(clone(env, REPO, pathlib.Path(tmp) / "homelab")) is not None
+        return entry(clone(env, REPO, pathlib.Path(tmp) / "homelab"))
+
+
+def app_data(app):
+    names = (("banco PostgreSQL", app.get("database")), ("bucket no Garage", app.get("bucket")))
+    return ", ".join(name for name, on in names if on) or "nenhum"
+
+
+def app_rows(app):
+    return [("App", f"{app.get('title') or NAME} (`{NAME}`)"),
+            ("Repositório", newapp.repository_link(app.get("private"))),
+            ("Endereço", f"`https://{NAME}.{newapp.DOMAIN}`")]
+
+
+def disable_body(app, changes):
+    delete = MODE == "delete"
+    alert = ("CAUTION", "**Modo delete:** depois do Resume, os dados do app são **destruídos** e não voltam por este flow.") if delete \
+        else ("NOTE", "**Os dados são mantidos.** O app só sai do cluster; para trazer de volta, `just app-new " + NAME + "`.")
+    return newapp.pr_markdown(
+        "remove-app", f"{'🗑️ Remover' if delete else '⏸️ Desativar'} o app: {app.get('title') or NAME}",
+        quote=app.get("description", ""),
+        rows=app_rows(app) + [("Modo", f"`{MODE}`"), ("Dados", app_data(app) + (" (serão apagados)" if delete else " (mantidos)"))],
+        changes=changes, alert=alert,
+        checks=["É este o app que deve sair do ar", "O resumo da etapa `preflight` bate com o esperado"],
+        steps=["**Aprovar:** clicar em **Resume** na execução do `remove-app`, no Kestra. O flow junta este PR.",
+               "O Argo CD remove o app do cluster.",
+               "O flow destrói os dados e apaga os registros do app." if delete else
+               "O flow marca os registros do app como desativados."])
+
+
+def purge_body(app, changes):
+    rows = app_rows(app) + [("Dados destruídos", app_data(app))]
+    if app.get("database"):
+        rows.append(("Dump final do banco", "guardado no bucket privado `purged-apps` por 90 dias"))
+    return newapp.pr_markdown(
+        "remove-app", f"🔥 Apagar o app: {app.get('title') or NAME}", rows=rows, changes=changes,
+        alert=("CAUTION", "**Os dados já foram destruídos.** Este PR só tira os arquivos do app e é juntado sozinho pelo flow."))
 
 
 def engine_env(work, **extra):
@@ -34,7 +71,10 @@ def engine_env(work, **extra):
 
 
 def branch_with(env, tmp, branch, argv, title, body, extra=None):
-    """Runs an engine command on a branch of the homelab and opens (or reuses) its pull request; "" if no change."""
+    """Runs an engine command on a branch of the homelab and opens (or reuses) its pull request; "" if no change.
+
+    `body(work, changes)` writes the description from the branch.
+    """
     work = clone(env, REPO, pathlib.Path(tmp) / "homelab")
     if run(["git", "ls-remote", "--exit-code", "origin", branch], cwd=work, env=env, check=False).returncode == 0:
         run(["git", "checkout", "-q", branch], cwd=work)
@@ -52,9 +92,10 @@ def branch_with(env, tmp, branch, argv, title, body, extra=None):
         done(f"Commit enviado para o branch {branch}")
     if run(["git", "rev-list", "--count", f"origin/main..{branch}"], cwd=work).stdout.strip() == "0":
         return ""
+    text = body(work, newapp.changed_files(work, branch))
     url = run(["gh", "pr", "list", "--repo", REPO, "--head", branch, "--json", "url", "-q", ".[0].url"], env=env).stdout.strip()
     return url or run(["gh", "pr", "create", "--repo", REPO, "--base", "main", "--head", branch, "--title", title,
-                       "--body", body], env=env).stdout.strip()
+                       "--body", text], env=env).stdout.strip()
 
 
 def merge(env, url):
@@ -121,12 +162,13 @@ def check():
 def disable_pr():
     step("Pull request de desativação", f"Abre o PR que tira {NAME} do cluster. Os dados não são tocados.")
     env = github()
-    if not listed(env):
+    app = listed(env)
+    if app is None:
         skip(f"{NAME} não está mais no apps.yaml: nada para desativar")
         return out(pull_request="")
     with tempfile.TemporaryDirectory() as tmp:
         url = branch_with(env, tmp, f"app/{NAME}-disable", ["disable", NAME], f"🔧 chore: disable the {NAME} app",
-                          f"Takes {NAME} off the cluster; its data is kept. Opened by the Kestra flow remove-app.")
+                          lambda work, changes: disable_body(app, changes))
     if url:
         done(f"Pull request pronto para revisão: {url}")
     else:
@@ -167,14 +209,15 @@ def purge():
         skip("Modo disable: os dados são mantidos")
         return out(pull_request="")
     env = github()
-    if not listed(env):
+    app = listed(env)
+    if app is None:
         skip(f"{NAME} não está mais no apps.yaml: os dados já foram removidos")
         return out(pull_request="")
     final = pathlib.Path.cwd() / "purged"   # kept as an output file of the execution
     with tempfile.TemporaryDirectory() as tmp:
         url = branch_with(env, tmp, f"app/{NAME}-purge", ["purge", NAME, "--confirm", CONFIRM],
                           f"🔥 chore: purge the {NAME} app",
-                          f"Data of {NAME} destroyed by the Kestra flow remove-app; this removes its files.",
+                          lambda work, changes: purge_body(app, changes),
                           {"GARAGE_ADMIN_TOKEN": secret("Garage admin token"), "APP_PURGE_DIR": str(final)})
     merge(env, url)
     done(f"Dados de {NAME} destruídos")

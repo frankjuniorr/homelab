@@ -42,14 +42,35 @@ def tag():
     newapp.release()
 
 
+def publish_body(app, changes):
+    """Description of the pull request that publishes VERSION."""
+    first = app.get("published") is False
+    repository = f"https://github.com/{OWNER}/{NAME}"
+    return newapp.pr_markdown(
+        "release-app", f"🚀 Publicar {app.get('title') or NAME} {VERSION}", quote=app.get("description", ""),
+        rows=[("App", f"`{NAME}`"),
+              ("Versão", f"[`v{VERSION}`]({repository}/tree/v{VERSION})" + (" (primeira publicação)" if first else "")),
+              ("Imagem", f"`ghcr.io/{OWNER}/{NAME}:{VERSION}`"),
+              ("Repositório", newapp.repository_link(app.get("private"))),
+              ("Endereço", f"`https://{NAME}.{newapp.DOMAIN}`")],
+        changes=changes,
+        alert=("IMPORTANT", f"**O merge publica no cluster:** o Argo CD lê a `main` e sobe a versão {VERSION}."),
+        checks=["A versão é a que você quer publicar", "O GitHub Actions do app terminou com sucesso (o flow já conferiu a imagem)"],
+        steps=["**Aprovar:** clicar em **Resume** na execução do `release-app`, no Kestra. O flow junta este PR.",
+               f"O flow espera o Argo CD e confere `https://{NAME}.{newapp.DOMAIN}/healthz`.",
+               "No primeiro release, o app entra na Startpage (quando tem front-end)."])
+
+
 def pull_request():
     step("Pull request de publicação", f"Aponta o homelab para a versão {VERSION}. Só abre PR se algo mudar.")
     env = github()
+    published = removeapp.listed(env)
     info(f"Atualizando o chart de {NAME} no branch app/{NAME}-v{VERSION}")
     with tempfile.TemporaryDirectory() as tmp:
         url = branch_with(env, tmp, f"app/{NAME}-v{VERSION}", ["publish", NAME, "--version", VERSION],
                           f"🚀 chore({NAME}): publish {VERSION}",
-                          f"Publishes {NAME} {VERSION} on the cluster. Opened by the Kestra flow release-app.")
+                          # the branch already has the app marked as published: main tells whether this is the first
+                          lambda work, changes: publish_body(published or {}, changes))
     if url:
         done(f"Pull request pronto para revisão: {url}")
     else:
