@@ -23,9 +23,13 @@ MARK = "criad{} pelo flow `create-app`"
 BOT = ["-c", "user.name=homelab-kestra[bot]", "-c", "user.email=homelab-kestra@users.noreply.github.com"]
 
 NAME = os.environ.get("NEWAPP_NAME", "")
-TITLE = os.environ.get("NEWAPP_TITLE") or NAME
-DESCRIPTION = os.environ.get("NEWAPP_DESCRIPTION", "")
-TEMPLATE = os.environ.get("NEWAPP_TEMPLATE", "")
+TITLE = (os.environ.get("NEWAPP_TITLE") or NAME).strip()
+DESCRIPTION = os.environ.get("NEWAPP_DESCRIPTION", "").strip()
+# the app type chooses the template: with a front end (default) or only an API
+TEMPLATES = {"api-and-frontend": "go-app-template", "backend-only": "go-api-template"}
+TYPE = os.environ.get("NEWAPP_TYPE") or "api-and-frontend"
+TEMPLATE = TEMPLATES.get(TYPE, "")
+BACKEND_ONLY = TYPE == "backend-only"
 DATABASE = os.environ.get("NEWAPP_DATABASE") == "true"
 BUCKET = os.environ.get("NEWAPP_BUCKET") == "true"
 PRIVATE = os.environ.get("NEWAPP_PRIVATE") == "true"
@@ -129,9 +133,11 @@ def check():
     step("Verificações antes de criar o app",
          "Confere nome, template, repositório, pasta no homelab e credenciais. Nada é alterado nesta etapa.")
     info(f'App "{NAME}" (título "{TITLE}"), banco PostgreSQL: {"sim" if DATABASE else "não"}, '
-         f'bucket S3: {"sim" if BUCKET else "não"}')
+         f'bucket S3: {"sim" if BUCKET else "não"}, tipo: {"só backend" if BACKEND_ONLY else "API e front-end"}')
     if not re.fullmatch(r"[a-z][a-z0-9-]{1,30}", NAME):
         fail("name: letras minúsculas, números e '-', de 2 a 31 caracteres, começando por letra")
+    if TYPE not in TEMPLATES:
+        fail(f"tipo de app desconhecido: {TYPE} (use {' ou '.join(TEMPLATES)})")
     info("Lendo o token do GitHub no 1Password")
     env = github()
     info(f"Conferindo se {OWNER}/{TEMPLATE} é um template com o tópico {TOPIC}")
@@ -164,7 +170,7 @@ def repo():
     env = github()
     full = f"{OWNER}/{NAME}"
     if api(env, f"repos/{full}", missing_ok=True) is None:
-        info(f"Criando o repositório público {full} a partir de {TEMPLATE}")
+        info(f"Criando o repositório {'privado' if PRIVATE else 'público'} {full} a partir de {TEMPLATE}")
         api(env, f"repos/{OWNER}/{TEMPLATE}/generate", "POST",
             {"owner": OWNER, "name": NAME, "description": DESCRIPTION[:300], "private": PRIVATE})
         done(f"Repositório {full} criado")
@@ -186,7 +192,7 @@ def repo():
                 text = path.read_text()
             except UnicodeDecodeError:
                 continue
-            new = text.replace(TEMPLATE, NAME).replace("Go App Template", TITLE)
+            new = text.replace(TEMPLATE, NAME).replace("Go App Template", TITLE).replace("Go API Template", TITLE)
             if DESCRIPTION:
                 new = new.replace("Replace this with the mini bio of the app, told from inside its own universe.",
                                   DESCRIPTION.replace("<", "&lt;").replace(">", "&gt;"))
@@ -263,7 +269,7 @@ def chart():
             run(["git", "checkout", "-q", "-b", branch], cwd=work)
         argv = [sys.executable, "-u", str(CODE / "scripts/app.py"), "new", NAME, "--title", TITLE, "--description", DESCRIPTION,
                 "--image", f"ghcr.io/{OWNER}/{NAME}", "--version", VERSION, "--unpublished"]
-        argv += ["--database"] * DATABASE + ["--bucket"] * BUCKET + ["--private"] * PRIVATE
+        argv += ["--database"] * DATABASE + ["--bucket"] * BUCKET + ["--private"] * PRIVATE + ["--backend-only"] * BACKEND_ONLY
         engine = dict(os.environ, APP_ROOT=str(work), APP_IN_CLUSTER="1", HOMELAB_DOMAIN=DOMAIN)
         if BUCKET:
             engine["GARAGE_ADMIN_TOKEN"] = secret("Garage admin token")
@@ -404,10 +410,12 @@ def register_plane(repository, pull_request):
 def register_wiki(repository):
     key = wiki_key()
     data = ", ".join(x for x, on in (("banco PostgreSQL", DATABASE), ("bucket no Garage", BUCKET)) if on) or "nenhum"
+    concept = ("## 🔌 Só backend\n\nAPI sem front-end: não tem páginas, logomarca nem identidade visual." if BACKEND_ONLY
+               else "## 🎯 Conceito\n\nA preencher: universo metafórico, estética e logomarca.")
     pages = {
         f"homelab/servicos/{NAME}": (TITLE, f"{DESCRIPTION}\n\n## ☸️ No cluster\n\n- Publicado pelo flow `release-app`; endereço `https://{NAME}.<domain>`, chart `k8s/{NAME}` (gerado de `apps.yaml`).\n"
                                             f"- Repositório: [{OWNER}/{NAME}]({repository}), criado do template `{TEMPLATE}`.\n- Dados: {data}.\n"),
-        f"apps/{NAME}/visao-geral": (f"{TITLE}: visão geral", f"{DESCRIPTION}\n\n## 🎯 Conceito\n\nA preencher: universo metafórico, estética e logomarca.\n\n"
+        f"apps/{NAME}/visao-geral": (f"{TITLE}: visão geral", f"{DESCRIPTION}\n\n{concept}\n\n"
                                                               f"## 🔗 Links\n\n- [Serviço no homelab](/homelab/servicos/{NAME})\n- [Repositório]({repository})\n"),
     }
     for path, (title, content) in pages.items():
@@ -479,7 +487,8 @@ def register():
     else:
         skip("Repositório privado: o feed de releases precisa de login e não é assinado")
     done("Registro concluído")
-    info("Falta fazer à mão: conceito, identidade visual e logo; texto da página Sobre; plano de implementação e cards.")
+    info("Falta fazer à mão: " + ("" if BACKEND_ONLY else "conceito, identidade visual e logo; texto da página Sobre; ")
+         + "plano de implementação e cards.")
 
 
 if __name__ == "__main__":

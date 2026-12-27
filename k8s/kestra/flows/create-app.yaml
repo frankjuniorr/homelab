@@ -14,12 +14,13 @@ inputs:
     description: Display name
   - id: description
     type: STRING
-    description: One sentence (README, About page, Homepage card and wiki)
-  - id: template
+    description: One sentence (README, wiki and, with a front end, About page and Homepage card)
+  - id: type
     type: SELECT
-    description: Existing GitHub template (repository marked as template with the topic homelab-app)
-    values: [go-app-template]
-    defaults: go-app-template
+    displayName: App type
+    description: "api-and-frontend (template go-app-template) or backend-only, an API with no pages (go-api-template): no Homepage card, Startpage link or logo."
+    values: [api-and-frontend, backend-only]
+    defaults: api-and-frontend
   - id: private
     type: BOOL
     displayName: Private repository
@@ -42,7 +43,7 @@ tasks:
       NEWAPP_NAME: "{{ inputs.name }}"
       NEWAPP_TITLE: "{{ inputs.title }}"
       NEWAPP_DESCRIPTION: "{{ inputs.description }}"
-      NEWAPP_TEMPLATE: "{{ inputs.template }}"
+      NEWAPP_TYPE: "{{ inputs.type }}"
       NEWAPP_DATABASE: "{{ inputs.database }}"
       NEWAPP_BUCKET: "{{ inputs.bucket }}"
       NEWAPP_PRIVATE: "{{ inputs.private }}"
@@ -61,7 +62,7 @@ tasks:
       NEWAPP_NAME: "{{ inputs.name }}"
       NEWAPP_TITLE: "{{ inputs.title }}"
       NEWAPP_DESCRIPTION: "{{ inputs.description }}"
-      NEWAPP_TEMPLATE: "{{ inputs.template }}"
+      NEWAPP_TYPE: "{{ inputs.type }}"
       NEWAPP_DATABASE: "{{ inputs.database }}"
       NEWAPP_BUCKET: "{{ inputs.bucket }}"
       NEWAPP_PRIVATE: "{{ inputs.private }}"
@@ -80,7 +81,7 @@ tasks:
       NEWAPP_NAME: "{{ inputs.name }}"
       NEWAPP_TITLE: "{{ inputs.title }}"
       NEWAPP_DESCRIPTION: "{{ inputs.description }}"
-      NEWAPP_TEMPLATE: "{{ inputs.template }}"
+      NEWAPP_TYPE: "{{ inputs.type }}"
       NEWAPP_DATABASE: "{{ inputs.database }}"
       NEWAPP_BUCKET: "{{ inputs.bucket }}"
       NEWAPP_PRIVATE: "{{ inputs.private }}"
@@ -110,7 +111,7 @@ tasks:
       NEWAPP_NAME: "{{ inputs.name }}"
       NEWAPP_TITLE: "{{ inputs.title }}"
       NEWAPP_DESCRIPTION: "{{ inputs.description }}"
-      NEWAPP_TEMPLATE: "{{ inputs.template }}"
+      NEWAPP_TYPE: "{{ inputs.type }}"
       NEWAPP_DATABASE: "{{ inputs.database }}"
       NEWAPP_BUCKET: "{{ inputs.bucket }}"
       NEWAPP_PRIVATE: "{{ inputs.private }}"
@@ -130,7 +131,7 @@ tasks:
       NEWAPP_NAME: "{{ inputs.name }}"
       NEWAPP_TITLE: "{{ inputs.title }}"
       NEWAPP_DESCRIPTION: "{{ inputs.description }}"
-      NEWAPP_TEMPLATE: "{{ inputs.template }}"
+      NEWAPP_TYPE: "{{ inputs.type }}"
       NEWAPP_DATABASE: "{{ inputs.database }}"
       NEWAPP_BUCKET: "{{ inputs.bucket }}"
       NEWAPP_PRIVATE: "{{ inputs.private }}"

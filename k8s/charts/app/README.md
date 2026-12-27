@@ -35,7 +35,7 @@ resources:
 # healthPath: /healthz  # readiness and liveness
 # replicas: 1
 # env: {NAME: value}
-# homepage: {name: App, description: "…", icon: mdi-application}   # card in the Homepage
+# homepage: {name: App, description: "…", icon: mdi-application}   # card in the Homepage; left out for backend-only apps
 # secretName: <app>-env # Secret loaded as environment; ship it as a SealedSecret in the app chart
 # pullSecretName: ghcr-pull # private image: dockerconfigjson Secret, also sealed in the app chart
 ```
