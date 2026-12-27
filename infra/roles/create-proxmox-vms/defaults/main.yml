@@ -34,5 +34,5 @@ haos_http_port: 80
 # Internal domain used by the managed configuration.yaml (keep in step with stacks `homelab_domain`).
 haos_homelab_domain: frank.lab.io
 
-# Workstation that Home Assistant may put to sleep over SSH (from the inventory; empty = no shell_command).
+# Workstation that Home Assistant may control over SSH (from the inventory; empty = no shell_command).
 haos_workstation_ssh: "{{ hostvars[haos_host].haos_workstation_ssh | default('') }}"
