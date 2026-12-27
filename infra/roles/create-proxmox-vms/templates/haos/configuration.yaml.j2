@@ -18,6 +18,10 @@ rest_command:
   calm_spotify_links:
     url: "https://calm.{{ haos_homelab_domain }}/api/v1/spotify/links"
     verify_ssl: false
+  # Read-only GET on any CALM collection, used by the dashboard header automation (ai_task prompt).
+  calm_api:
+    url: "https://calm.{{ haos_homelab_domain }}/api/v1/{% raw %}{{ path }}{% endraw %}"
+    verify_ssl: false
 
 # CALM collection API (cluster, LAN only, no authentication), read-only sensors for the "Vinil" dashboard view.
 # verify_ssl is off because Home Assistant Core does not trust the homelab's internal CA.
