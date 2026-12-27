@@ -255,9 +255,10 @@ def release():
     done(f"Imagem ghcr.io/{full}:{VERSION} publicada")
 
 
-# what each generated file is, for the pull request description (matched by the end of the path)
+# --- pull request descriptions -----------------------------------------------------------------------------------
+# what each file of an app is (matched by the end of the path)
 PR_FILES = {
-    "apps.yaml": "entrada do app, a fonte da verdade",
+    "apps.yaml": "lista de apps, a fonte da verdade",
     "Chart.yaml": "chart Helm, baseado no chart comum `k8s/charts/app`",
     "values.yaml": "imagem, endereço, recursos e variáveis",
     "templates/app.yaml": "Deployment, Service e rota no gateway",
@@ -267,54 +268,63 @@ PR_FILES = {
 }
 
 
-def pr_body(files):
-    """Markdown description of the pull request that adds the app; `files` are the paths it changes."""
-    repository = f"https://github.com/{OWNER}/{NAME}"
+def changed_files(work, branch):
+    """(status, path) of what the branch changes over main: A added, M modified, D deleted."""
+    lines = run(["git", "diff", "--name-status", "--no-renames", f"origin/main...{branch}"], cwd=work).stdout.splitlines()
+    return [tuple(line.split("\t", 1)) for line in lines]
+
+
+def pr_markdown(flow, heading, rows, changes, alert, quote="", checks=(), steps=(), cancel=True):
+    """Markdown description shared by the pull requests the flows open. `alert` is (kind, text)."""
+    icons = {"A": "➕", "D": "➖"}
+
+    def describe(path):
+        if path.startswith("k8s/apps/"):
+            return "aplicação do Argo CD"
+        return next((what for end, what in PR_FILES.items() if path.endswith(end)), "")
+
+    parts = [f"## {heading}"]
+    if quote:
+        parts.append("\n".join(f"> {line}" for line in quote.splitlines()))
+    parts.append("### 📋 Ficha\n\n| Campo | Valor |\n| --- | --- |\n" + "\n".join(f"| {key} | {value} |" for key, value in rows))
+    parts.append("### 📦 Arquivos\n\n➕ novo · ✏️ alterado · ➖ removido\n\n" + "\n".join(
+        f"- {icons.get(status, '✏️')} `{path}`" + (f": {describe(path)}" if describe(path) else "") for status, path in changes))
+    parts.append(f"> [!{alert[0]}]\n> {alert[1]}")
+    if checks:
+        parts.append("### 🔎 Para revisar\n\n" + "\n".join(f"- [ ] {check}" for check in checks))
+    if steps:
+        parts.append("### ⏭️ Próximos passos\n\n" + "\n".join(f"{i}. {step_}" for i, step_ in enumerate(steps, 1))
+                     + ("\n\nPara desistir: **Kill** na execução e fechar este PR." if cancel else ""))
+    parts.append(f"---\n<sub>🤖 Aberto automaticamente pelo flow <code>{flow}</code> do Kestra.</sub>")
+    return "\n\n".join(parts) + "\n"
+
+
+def repository_link(private=False):
+    return f"[{OWNER}/{NAME}](https://github.com/{OWNER}/{NAME})" + (" 🔒 privado" if private else " 🌍 público")
+
+
+def pr_body(changes):
+    """Description of the pull request that adds the app."""
     yes_no = lambda on: "✅ sim" if on else "➖ não"
-    quote = "".join(f"> {line}\n" for line in DESCRIPTION.splitlines())
-    rows = [("Nome", f"`{NAME}`"),
-            ("Tipo", "⚙️ só back-end (API)" if BACKEND_ONLY else "🖥️ API e front-end"),
-            ("Repositório", f"[{OWNER}/{NAME}]({repository}) " + ("🔒 privado" if PRIVATE else "🌍 público")),
-            ("Template", f"[`{TEMPLATE}`](https://github.com/{OWNER}/{TEMPLATE})"),
-            ("Endereço (após o release)", f"`https://{NAME}.{DOMAIN}`"),
-            ("🐘 Banco PostgreSQL", yes_no(DATABASE)),
-            ("🪣 Bucket S3 (Garage)", yes_no(BUCKET))]
-    table = "\n".join(f"| {key} | {value} |" for key, value in rows)
-    listed = "\n".join(
-        f"- `{path}`" + next((f": {what}" for end, what in PR_FILES.items() if path.endswith(end)), "") for path in files)
-    secrets_check = "\n- [ ] Os arquivos `*.sealed.yaml` só têm valores cifrados" if any("sealed" in f for f in files) else ""
-    return f"""## 🚀 Novo app: {TITLE}
-
-{quote}
-### 📋 Ficha
-
-| Campo | Valor |
-| --- | --- |
-{table}
-
-### 📦 O que este PR adiciona
-
-{listed}
-
-> [!NOTE]
-> **Nada é publicado com este merge.** O app só vai para o cluster no primeiro release, pelo flow `release-app`.
-
-### 🔎 Para revisar
-
-- [ ] Nome, título e descrição estão certos (o nome vira repositório e endereço)
-- [ ] CPU e memória em `k8s/{NAME}/values.yaml` fazem sentido{secrets_check}
-
-### ⏭️ Próximos passos
-
-1. **Aprovar:** clicar em **Resume** na execução do `create-app`, no Kestra. O flow junta este PR e registra o app na wiki.
-2. **Desenvolver:** o código fica em [{OWNER}/{NAME}]({repository}).
-3. **Publicar:** rodar o flow `release-app`.
-
-Para desistir: **Kill** na execução e fechar este PR.
-
----
-<sub>🤖 Aberto automaticamente pelo flow <code>create-app</code> do Kestra.</sub>
-"""
+    checks = ["Nome, título e descrição estão certos (o nome vira repositório e endereço)",
+              f"CPU e memória em `k8s/{NAME}/values.yaml` fazem sentido"]
+    if any("sealed" in path for _, path in changes):
+        checks.append("Os arquivos `*.sealed.yaml` só têm valores cifrados")
+    return pr_markdown(
+        "create-app", f"🚀 Novo app: {TITLE}", quote=DESCRIPTION,
+        rows=[("Nome", f"`{NAME}`"),
+              ("Tipo", "⚙️ só back-end (API)" if BACKEND_ONLY else "🖥️ API e front-end"),
+              ("Repositório", repository_link(PRIVATE)),
+              ("Template", f"[`{TEMPLATE}`](https://github.com/{OWNER}/{TEMPLATE})"),
+              ("Endereço (após o release)", f"`https://{NAME}.{DOMAIN}`"),
+              ("🐘 Banco PostgreSQL", yes_no(DATABASE)),
+              ("🪣 Bucket S3 (Garage)", yes_no(BUCKET))],
+        changes=changes,
+        alert=("NOTE", "**Nada é publicado com este merge.** O app só vai para o cluster no primeiro release, pelo flow `release-app`."),
+        checks=checks,
+        steps=["**Aprovar:** clicar em **Resume** na execução do `create-app`, no Kestra. O flow junta este PR e registra o app na wiki.",
+               f"**Desenvolver:** o código fica em [{OWNER}/{NAME}](https://github.com/{OWNER}/{NAME}).",
+               "**Publicar:** rodar o flow `release-app`."])
 
 
 def chart():
@@ -350,7 +360,7 @@ def chart():
         else:
             skip("Nenhum arquivo mudou neste branch: sem commit novo")
         ahead = run(["git", "rev-list", "--count", f"origin/main..{branch}"], cwd=work).stdout.strip()
-        files = run(["git", "diff", "--name-only", f"origin/main...{branch}"], cwd=work).stdout.split()
+        changes = changed_files(work, branch)
     if ahead == "0":
         skip("A main do homelab já tem este app: não há PR para abrir")
         return out(pull_request="")
@@ -359,7 +369,7 @@ def chart():
         info("Abrindo o pull request")
         url = run(["gh", "pr", "create", "--repo", REPO, "--base", "main", "--head", branch,
                    "--title", f"✨ feat(k8s): add the {NAME} app",
-                   "--body", pr_body(files)],
+                   "--body", pr_body(changes)],
                   env=env).stdout.strip()
     done(f"Pull request pronto para revisão: {url}")
     out(pull_request=url)
