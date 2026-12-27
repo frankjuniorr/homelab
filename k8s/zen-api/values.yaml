@@ -13,6 +13,7 @@ resources:
 env:
   HA_URL: https://ha.frank.lab.io
   CALM_URL: https://calm.frank.lab.io
+  GAUSS_URL: https://gauss.frank.lab.io
 pullSecretName: ghcr-pull
 secretName: zen-api-env
 podAnnotations:
