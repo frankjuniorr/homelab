@@ -33,6 +33,13 @@ rest_command:
       Authorization: !secret zen_api_authorization
     verify_ssl: false
     timeout: 60
+  zen_feriado_frase:
+    url: "https://zen-api.{{ haos_homelab_domain }}/api/feriados/frase"
+    method: post
+    headers:
+      Authorization: !secret zen_api_authorization
+    verify_ssl: false
+    timeout: 60
   zen_pergunta:
     url: "https://zen-api.{{ haos_homelab_domain }}/api/pergunta"
     method: post
@@ -59,7 +66,8 @@ rest:
     headers:
       Authorization: !secret zen_api_authorization
     verify_ssl: false
-    scan_interval: 1800
+    # once a day is enough: an automation asks again right after midnight; this interval is only a safety net
+    scan_interval: 604800
     binary_sensor:
       - name: "Zen Dia Util"
         unique_id: zen_dia_util
