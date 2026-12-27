@@ -1,2 +1,18 @@
 # Apps created from the new-app model. Source of truth of `just app-new | app-disable | app-purge`.
-apps: {}
+apps:
+  zen-api:
+    title: Zen API
+    description: ' O cérebro da casa: lógica e IA por trás do Home Assistant.'
+    image: ghcr.io/frankjuniorr/zen-api
+    version: 0.1.0
+    database: false
+    bucket: false
+    resources:
+      requests:
+        cpu: 20m
+        memory: 64Mi
+      limits:
+        cpu: 500m
+        memory: 256Mi
+    private: true
+    published: false

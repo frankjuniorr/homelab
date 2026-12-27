@@ -1,0 +1,16 @@
+# Sealed by scripts/app.py.
+# input: c1a218624b36482426ae2d0f5e82c4649470b2157beea10a6d6660c27925cd37
+---
+apiVersion: bitnami.com/v1alpha1
+kind: SealedSecret
+metadata:
+  name: ghcr-pull
+  namespace: zen-api
+spec:
+  encryptedData:
+    .dockerconfigjson: AgAQuQhM6cXTNVU/xzscAENz8uGs3v+RnkmniBitZ/Xr0nnNjcoHYuPWl7aGyOVR4mRp9Oo2ikoYMs6t6BYiieKMxAs9qH3z4lFWEVxsslN/Dz10+v7yIaHxcYKVPlC4iRh5omsh921D9clg6DtT1lHcGUQs4BPqwTXDLhR8rRW5/DWK7c8B8exMS18LHGbuyCQuAyrlvPfy0rCI8gdk4FO98oMsPZ7RKTGLw/0pRyQHqTIqDHmb/kNWHVnBRDUObyILfiUH1Zzd02TLmKXDZ2EpRinUfNx7qyYO1mw9uENejzbOjjWnAFutCQ5gJKVMWUqZVLBpLWfkO73lbmm8MRFR+3NIGJeWi3B4RmREjxKw6LiZ8EvJObJNH5r4SGvNZ9Bp+m3ceLa3HDOWch/KbJ9eUsFp/IaEYkeQa5qvmN9vqTqKR6WHnAhiLlvOjLSGwI7bjYnO9rh4qyZ8Pq75rpB2EpDYIyJXiarBDG/EtPLpNshIiX2X3qopQzd5PpFYpUNXAZp2q30ebxsnyjApV2MkHReb7f9cwxWniAhNveHzlNIVluwyf/PFvxuyedwQfG2OuPI0mCYu/W8n+x7IbqOcTGd/iLxwNh/0RBMJKTiyyL0wkFSvHfXN8DJpAwRaeNMB39XHuOnsYYJUZo9lsE7AbyP5oMqSPPMhcbrYPpA/hB8QpwZo/aBcnZy0BH1Azdc2dRyIuBpYusMgL9ijCk+huCQ0ub9AdOFqM69IqttgJ1ThsDrcFwUwwDXn8ZkUa1rL2436STeFe+Zd2MFINbu3613hqzVfdHUD7NdcUdtcOGcCeuYhzJ57wuP+MFVG5uxY1NwAPPLNtSl86IU=
+  template:
+    metadata:
+      name: ghcr-pull
+      namespace: zen-api
+    type: kubernetes.io/dockerconfigjson
