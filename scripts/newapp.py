@@ -229,7 +229,8 @@ def release():
         skip(f"A tag v{VERSION} já existe em {full}: reaproveitada")
     info("Acompanhando o workflow release.yml (limite de 25 minutos)")
     for attempt in range(100):
-        runs = api(env, f"repos/{full}/actions/workflows/release.yml/runs?per_page=1", missing_ok=True)
+        # only the run of this tag: right after it is created, the latest run is still the previous release
+        runs = api(env, f"repos/{full}/actions/workflows/release.yml/runs?branch=v{VERSION}&per_page=1", missing_ok=True)
         latest = (runs or {}).get("workflow_runs") or [None]
         if latest[0] and latest[0]["status"] == "completed":
             if latest[0]["conclusion"] != "success":
