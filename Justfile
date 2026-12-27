@@ -96,7 +96,7 @@ k8s-calm: secrets-encrypt
 k8s-garage-console: secrets-encrypt
     cd stacks && {{ansible_cmd}} k8s-garage-console.yaml
 
-# Gera e sela a conexão do Postgres e os links iniciais da Startpage em k8s/startpage/secrets.sealed.yaml
+# Gera e sela a conexão do Postgres, o acesso ao Home Assistant e os links iniciais da Startpage em k8s/startpage/secrets.sealed.yaml
 k8s-startpage: secrets-encrypt
     cd stacks && {{ansible_cmd}} k8s-startpage.yaml
 

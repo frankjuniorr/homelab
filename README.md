@@ -36,7 +36,7 @@ This monorepo replaces the former `homelab-iac` and `homelab-deploys` repositori
 | **Garage** | S3 object storage for the apps on the Kubernetes cluster (only the nodes may connect; daily bucket mirror) |
 | **Garage Console** | Web and terminal interfaces for Garage ([repo](https://github.com/frankjuniorr/garage-console)). On the Kubernetes cluster (Helm chart in `k8s/garage-console`), `https://garage.<domain>` |
 | **Acervo** | Report jobs (image of a private repo), started by the Kestra flow `homelab.acervo.acervo-job`; data in the Garage bucket `acervo`. Pages at `https://acervo.<domain>` (LAN/VPN only). Chart in `k8s/acervo` |
-| **Startpage** | Browser start page ("home"), a front-end over the Homepage ([repo](https://github.com/frankjuniorr/startpage)). On the Kubernetes cluster (Helm chart in `k8s/startpage`, links in PostgreSQL; the `release-app` and `remove-app` flows add and remove the links of the apps), `https://home.<domain>` |
+| **Startpage** | Browser start page ("home"), a front-end over the Homepage ([repo](https://github.com/frankjuniorr/startpage)). On the Kubernetes cluster (Helm chart in `k8s/startpage`, links in PostgreSQL, Home Assistant state on its dashboard; the `release-app` and `remove-app` flows add and remove the links of the apps), `https://home.<domain>` |
 | **CALM** | Collections catalog — first user app. On the Kubernetes cluster (Helm chart in `k8s/calm`, data in PostgreSQL and Garage). The former compose stack on `netuno` is disabled; its data is kept there |
 
 Each docker service has a feature flag (`<name>_enabled` in `stacks/group_vars/all/stacks.yml`). Backups, in daily order: PostgreSQL dumps and the Garage bucket mirror (02:30) → Proxmox `vzdump` of both VMs (03:00, keeps 3 daily) → (Duplicati to Google Drive, currently disabled) → restic to Google Cloud Storage (04:45, `backup_enabled`; it also takes the Home Assistant native backup made at 02:30, `backup_haos_enabled`). Retention of the buckets: the Kestra flow `backup-prune` (Sundays 09:00), or by hand with `just backup-prune` (`--dry-run` to preview).
@@ -108,7 +108,7 @@ just deploy            # infra → stacks
 | `just app-purge <name>` | Destroy the data of a disabled app, after a final dump. |
 | `just k8s-garage-console` | Seal the login and Garage connections of the Garage Console. |
 | `just k8s-acervo` | Seal the Acervo job settings and the token that pulls its private image. |
-| `just k8s-startpage` | Seal the database connection and the initial links of the Startpage. |
+| `just k8s-startpage` | Seal the database connection, the Home Assistant access and the initial links of the Startpage. |
 | `just k8s-calm` | Seal the database, object storage and integration secrets of the CALM running on the cluster. |
 | `just upload-asset <file> [name]` | Upload or replace a public image: `https://assets.<domain>/<name>` (Garage). |
 | `just deploy-stacks [adguard\|tailscale\|duplicati\|glances\|postgres\|garage\|calm\|caddy\|backup]` | Stacks layer only (or a single stack). |

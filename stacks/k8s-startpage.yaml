@@ -1,4 +1,4 @@
-# Seals the database connection and the initial links of the Startpage (k8s/startpage/secrets.sealed.yaml).
+# Seals the database connection, the Home Assistant access and the initial links of the Startpage (k8s/startpage/secrets.sealed.yaml).
 # The links only seed an empty database; afterwards they are edited on the page. Run with `just k8s-startpage`.
 - name: "Seal the Startpage secrets for the cluster"
   hosts: localhost
@@ -21,6 +21,10 @@
           - name: startpage-env
             data:
               STARTPAGE_DATABASE_URL: "postgres://startpage:{{ vault_postgres_startpage_password | urlencode | replace('/', '%2F') }}@{{ netuno_ip }}:{{ postgres_port }}/startpage"
+              # Home Assistant dashboard; same long-lived token as the Homepage, empty when the vault has none.
+              STARTPAGE_HA_URL: "http://{{ haos_ip }}:{{ haos_ui_port }}"
+              STARTPAGE_HA_TOKEN: "{{ vault_homepage_ha_token | default('') }}"
+              STARTPAGE_HA_AGENT: conversation.claude_conversation
           - name: startpage-seed
             data:
               links.json: "{{ lookup('ansible.builtin.template', 'templates/startpage-links.json.j2') | from_yaml | to_json }}"
