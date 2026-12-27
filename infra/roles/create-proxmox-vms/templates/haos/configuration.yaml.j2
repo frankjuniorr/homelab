@@ -13,15 +13,19 @@ automation: !include automations.yaml
 script: !include scripts.yaml
 scene: !include scenes.yaml
 
-# Spotify album ids that CALM already matched to each record, asked on demand by the "play" script.
+# The Zen API is the brain of the house: prompts and integrations (CALM, AI) live there and Home Assistant only
+# asks. Its token is `zen_api_authorization` ("Bearer <token>") in /config/secrets.yaml, which is not in git.
+# verify_ssl is off because Home Assistant Core does not trust the homelab's internal CA.
 rest_command:
-  calm_spotify_links:
-    url: "https://calm.{{ haos_homelab_domain }}/api/v1/spotify/links"
+  zen_frase:
+    url: "https://zen-api.{{ haos_homelab_domain }}/api/frase"
+    method: post
+    headers:
+      Authorization: !secret zen_api_authorization
+    content_type: application/json
+    payload: '{% raw %}{"motivo": {{ motivo | to_json }}}{% endraw %}'
     verify_ssl: false
-  # Read-only GET on any CALM collection, used by the dashboard header automation (ai_task prompt).
-  calm_api:
-    url: "https://calm.{{ haos_homelab_domain }}/api/v1/{% raw %}{{ path }}{% endraw %}"
-    verify_ssl: false
+    timeout: 60
 
 {% if haos_workstation_ssh %}
 # Actions on the workstation ("dormir", "indireta", "normal"). The key is restricted on the workstation to a
@@ -32,33 +36,30 @@ shell_command:
     -o BatchMode=yes -o ConnectTimeout=5 {{ haos_workstation_ssh }} {% raw %}{{ action }}{% endraw %}
 
 {% endif %}
-# CALM collection API (cluster, LAN only, no authentication), read-only sensors for the "Vinil" dashboard view.
-# verify_ssl is off because Home Assistant Core does not trust the homelab's internal CA.
+# Read-only sensors for the "Vinil" dashboard view, one request for the three of them.
 rest:
-  - resource: "https://calm.{{ haos_homelab_domain }}/api/v1/vinyl/stats"
+  - resource: "https://zen-api.{{ haos_homelab_domain }}/api/vinil"
+    headers:
+      Authorization: !secret zen_api_authorization
     verify_ssl: false
     scan_interval: 3600
+    timeout: 30
     sensor:
       - name: "CALM Vinil"
         unique_id: calm_vinyl_stats
-        value_template: "{% raw %}{{ value_json.total }}{% endraw %}"
+        value_template: "{% raw %}{{ value_json.stats.total }}{% endraw %}"
+        json_attributes_path: "$.stats"
         json_attributes: [spent, average, newest, most_expensive, breakdowns, by_store]
-  - resource: "https://calm.{{ haos_homelab_domain }}/api/v1/vinyl/items?sort=-purchase_date&per_page=5"
-    verify_ssl: false
-    scan_interval: 3600
-    sensor:
       - name: "CALM Ultimos Discos"
         unique_id: calm_vinyl_latest
-        value_template: "{% raw %}{{ value_json['items'] | count }}{% endraw %}"
+        value_template: "{% raw %}{{ value_json.latest['items'] | count }}{% endraw %}"
+        json_attributes_path: "$.latest"
         json_attributes: [items]
-  - resource_template: "https://calm.{{ haos_homelab_domain }}/api/v1/vinyl/items?per_page=1&page={% raw %}{{ (now().toordinal() % (states('sensor.calm_vinil') | int(1))) + 1 }}{% endraw %}"
-    verify_ssl: false
-    scan_interval: 3600
-    sensor:
       - name: "CALM Disco do Dia"
         unique_id: calm_vinyl_of_the_day
-        value_template: "{% raw %}{{ value_json['items'][0]['data']['title'] }}{% endraw %}"
-        json_attributes: [items]
+        value_template: "{% raw %}{{ value_json.of_the_day['items'][0]['data']['title'] }}{% endraw %}"
+        json_attributes_path: "$.of_the_day"
+        json_attributes: [items, spotify_album_id]
 
 # NOTE: since HA 2026.11 the `http:` block is migrated to .storage/http once and YAML is ignored afterwards
 # (and a leftover `http:` raises a repair issue). The reverse-proxy settings for Caddy are therefore
