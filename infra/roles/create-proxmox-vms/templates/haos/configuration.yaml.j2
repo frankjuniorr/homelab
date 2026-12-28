@@ -51,6 +51,15 @@ rest_command:
     payload: "{% raw %}{{ estado | to_json }}{% endraw %}"
     verify_ssl: false
     timeout: 60
+  zen_laboratorio_frase:
+    url: "https://zen-api.{{ haos_homelab_domain }}/api/lab/frase"
+    method: post
+    headers:
+      Authorization: !secret zen_api_authorization
+    content_type: application/json
+    payload: '{% raw %}{"automacoes": {{ automacoes | to_json }}}{% endraw %}'
+    verify_ssl: false
+    timeout: 60
   zen_vinil_frase:
     url: "https://zen-api.{{ haos_homelab_domain }}/api/vinil/frase"
     method: post
