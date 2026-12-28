@@ -84,6 +84,10 @@ deploy-ha-config:
 deploy-ha-dns:
     cd infra && {{ansible_cmd}} main.yaml --tags "haos-dns"
 
+# Faz as VMs Ubuntu manterem as chaves SSH quando o cloud-init roda de novo (também no deploy-infra)
+deploy-ssh-hostkeys:
+    cd infra && {{ansible_cmd}} main.yaml --tags "ssh-hostkeys"
+
 # Gera e sela os segredos do Homepage do cluster (services.yaml + tokens) em k8s/homepage/secrets.sealed.yaml
 k8s-homepage: secrets-encrypt
     cd stacks && {{ansible_cmd}} k8s-homepage.yaml
