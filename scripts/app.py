@@ -211,6 +211,8 @@ def files(name, app, secret_digest, version=None):
     for key in ("port", "healthPath", "env"):
         if key in app:
             doc[key] = app[key]
+    if app.get("serviceAccount"):
+        doc["serviceAccount"] = True
     if app.get("private"):
         doc["pullSecretName"] = PULL_SECRET
     if secret_digest:
