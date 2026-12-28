@@ -1,6 +1,6 @@
 # cloud/ — GCP with Terraform
 
-Offsite backup destination (Google Cloud Storage, free tier). Only the GCP project and the state bucket are created by hand; everything else is declared here.
+Offsite backup destination (Google Cloud Storage, free tier) and the Places API key of the Zen API. Only the GCP project and the state bucket are created by hand; everything else is declared here.
 
 ```bash
 just cloud-login   # Application Default Credentials
@@ -8,6 +8,7 @@ just cloud-init    # needs backend.hcl (copy backend.hcl.example)
 just cloud-plan    # needs terraform.tfvars (copy terraform.tfvars.example)
 just cloud-apply   # applies the saved plan
 just cloud-keys    # keys and restic passwords into 1Password and the vault (see below)
+just cloud-places-key  # Places API key into 1Password
 just cloud-fmt     # format; CI (.github/workflows/terraform.yml) fails on unformatted .tf files
 ```
 
@@ -24,6 +25,10 @@ just cloud-fmt     # format; CI (.github/workflows/terraform.yml) fails on unfor
 - **Free tier:** `us-east1`, `us-west1` or `us-central1`, Standard class, 5 GiB in total. Old versions and soft-deleted objects count against it.
 - **Never commit** `terraform.tfvars`, `backend.hcl`, plans or state (public repo), and never create service account keys in Terraform (they would be stored in the state).
 - Commit `.terraform.lock.hcl`.
+
+## Places API (`places.tf`)
+
+Used by the Zen API (billed by call). An API key restricted to `places.googleapis.com` and a daily quota on Nearby Search (`places_searches_per_day`, 160, inside the 5,000 free calls a month). Unlike service account keys, this key does stay in the state (private bucket). After `just cloud-apply`: `just cloud-places-key`, then `just app-new zen-api --private --backend-only` to seal it. Changing the list of `services` makes a full plan want to replace the budget (its data source is read late): apply the new services first with `-target`.
 
 ## Service account keys (`just cloud-keys`)
 
