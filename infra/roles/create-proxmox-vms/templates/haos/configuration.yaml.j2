@@ -103,7 +103,7 @@ rest_command:
 {% if haos_workstation_ssh %}
 {% set workstation_ssh = 'ssh -i /config/.ssh/id_workstation -o UserKnownHostsFile=/config/.ssh/known_hosts -o BatchMode=yes -o ConnectTimeout=5 ' ~ haos_workstation_ssh %}
 # Actions on the workstation ("dormir", "laboratorio", "normal", "theme <name>", "bg <name>", "nightlight",
-# "daylight", "speedtest", "stay-awake", "allow-idle"). The key is restricted on the workstation to a single script that only accepts those.
+# "daylight", "speedtest", "stay-awake", "allow-idle", "vpn-on", "vpn-off"). The key is restricted on the workstation to a single script that only accepts those.
 shell_command:
   workstation: >-
     {{ workstation_ssh }} {% raw %}{{ action }}{% endraw %}
@@ -127,7 +127,7 @@ command_line:
       scan_interval: 20
       command_timeout: 15
       value_template: "{% raw %}{{ 'ligado' if value_json.ligado else 'desligado' }}{% endraw %}"
-      json_attributes: [tema, temas, papel, papeis, papel_id, luz_tela, cpu, memoria, memoria_usada_gb, memoria_total_gb, disco, disco_livre_gb, monitores, rede, teste, acordado, bluetooth]
+      json_attributes: [tema, temas, papel, papeis, papel_id, luz_tela, cpu, memoria, memoria_usada_gb, memoria_total_gb, disco, disco_livre_gb, monitores, rede, teste, acordado, bluetooth, vpn]
 
 {% endif %}
 # Read-only sensors: the holidays (GAUSS, through the Zen API) and, one request for the three of them, the
@@ -246,6 +246,26 @@ template:
           - action: shell_command.workstation
             data:
               action: allow-idle
+          - action: homeassistant.update_entity
+            target:
+              entity_id: sensor.omarchy_pc
+      # Tailscale on the workstation
+      - name: "Omarchy VPN"
+        unique_id: omarchy_vpn
+        icon: mdi:vpn
+        availability: "{{ on }}"
+        state: "{% raw %}{{ is_state_attr('sensor.omarchy_pc', 'vpn', true) }}{% endraw %}"
+        turn_on:
+          - action: shell_command.workstation
+            data:
+              action: vpn-on
+          - action: homeassistant.update_entity
+            target:
+              entity_id: sensor.omarchy_pc
+        turn_off:
+          - action: shell_command.workstation
+            data:
+              action: vpn-off
           - action: homeassistant.update_entity
             target:
               entity_id: sensor.omarchy_pc
