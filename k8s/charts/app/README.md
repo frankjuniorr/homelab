@@ -34,6 +34,7 @@ resources:
 # port: 8080            # container port
 # healthPath: /healthz  # readiness and liveness
 # replicas: 1
+# serviceAccount: true  # mounts the token of a ServiceAccount named after the app; declare it and its RBAC in the app chart
 # env: {NAME: value}
 # homepage: {name: App, description: "…", icon: mdi-application}   # card in the Homepage; left out for backend-only apps
 # secretName: <app>-env # Secret loaded as environment; ship it as a SealedSecret in the app chart

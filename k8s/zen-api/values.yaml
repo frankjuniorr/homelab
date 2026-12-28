@@ -14,7 +14,11 @@ env:
   HA_URL: https://ha.frank.lab.io
   CALM_URL: https://calm.frank.lab.io
   GAUSS_URL: https://gauss.frank.lab.io
+  KESTRA_URL: https://kestra.frank.lab.io
+  KESTRA_USER: admin@frank.lab.io
+  ARGOCD_URL: https://argocd.frank.lab.io
+serviceAccount: true
 pullSecretName: ghcr-pull
 secretName: zen-api-env
 podAnnotations:
-  checksum/env: c42e0a6574bf4f23
+  checksum/env: 5016d800a3e94b7c

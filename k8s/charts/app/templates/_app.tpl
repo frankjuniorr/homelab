@@ -32,7 +32,10 @@ spec:
         {{- toYaml . | nindent 8 }}
       {{- end }}
     spec:
-      automountServiceAccountToken: false
+      {{- if .Values.serviceAccount }}
+      serviceAccountName: {{ .Release.Name }}
+      {{- end }}
+      automountServiceAccountToken: {{ .Values.serviceAccount | default false }}
       enableServiceLinks: false
       {{- with .Values.pullSecretName }}
       imagePullSecrets:
