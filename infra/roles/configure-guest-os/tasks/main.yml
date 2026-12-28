@@ -27,6 +27,16 @@
       - lsof
     state: present
 
+# cloud-init takes a changed cloud-init config for a new machine and regenerates the SSH host keys on the next boot
+- name: "Keep the SSH host keys when cloud-init runs again"
+  become: true
+  ansible.builtin.copy:
+    dest: /etc/cloud/cloud.cfg.d/99-homelab-ssh-host-keys.cfg
+    content: "ssh_deletekeys: false\n"
+    mode: "0644"
+  tags:
+    - ssh-hostkeys
+
 - name: "Set user and password variables"
   ansible.builtin.set_fact:
     vm_user: "{{ hostvars[inventory_hostname].vm_user }}"

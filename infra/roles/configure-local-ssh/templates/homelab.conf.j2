@@ -4,7 +4,7 @@
 
 {% for host in groups['all'] %}
 Host {{ host }}
-    StrictHostKeyChecking no
+    StrictHostKeyChecking accept-new
     User {{ hostvars[host]['ansible_user'] }}
     HostName {{ hostvars[host]['ansible_host'] }}
     IdentityFile {{ ssh_private_key_file }}

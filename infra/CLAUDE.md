@@ -38,3 +38,4 @@ just/ansible → infra/*.yaml → Proxmox (SSH + qm/pvesh) and guests (SSH)
 - The cloud-init template (ID 900) is deleted at the end of `just deploy-infra`.
 - VM provisioning uses `qm` through shell scripts on purpose (the Proxmox modules failed to apply static cloud-init IPs).
 - `configure-remote-ssh` runs `ssh-keygen -R` with `throttle: 1` — parallel hosts race on `~/.ssh/known_hosts` otherwise.
+- SSH host keys: `configure-guest-os` writes `ssh_deletekeys: false` for cloud-init (tag `ssh-hostkeys`; without it a changed cloud-init config regenerated netuno's keys at the next boot). The local `homelab.conf` uses `StrictHostKeyChecking accept-new`, so a changed key is refused; after rebuilding a VM outside `just deploy`/`destroy`, run `ssh-keygen -R <ip>`. Ansible itself still skips the check.
