@@ -1,6 +1,38 @@
 ---
+# AdGuard settings changed through its API (the seed config is written only once), then the DNS rewrites.
+#
 # Per-host DNS rewrites for what already runs on the cluster: they override the `*.<domain>` wildcard
 # (netuno/Caddy) and point the name at the cluster gateway. Only adds; remove a stale one in the AdGuard UI.
+- name: "Read the current DNS settings"
+  ansible.builtin.uri:
+    url: "http://127.0.0.1:{{ adguard_ui_port }}/control/dns_info"
+    url_username: "{{ adguard_admin_user }}"
+    url_password: "{{ vault_adguard_admin_password }}"
+    force_basic_auth: true
+    return_content: true
+  register: dns_info
+  retries: 5
+  delay: 3
+  until: dns_info.status == 200
+  no_log: true
+
+- name: "Set the rate limit and the reverse lookups"
+  ansible.builtin.uri:
+    url: "http://127.0.0.1:{{ adguard_ui_port }}/control/dns_config"
+    method: POST
+    url_username: "{{ adguard_admin_user }}"
+    url_password: "{{ vault_adguard_admin_password }}"
+    force_basic_auth: true
+    body_format: json
+    body:
+      ratelimit: "{{ adguard_ratelimit | int }}"
+      use_private_ptr_resolvers: "{{ adguard_private_ptr_resolvers | bool }}"
+  when: >-
+    dns_info.json.ratelimit != (adguard_ratelimit | int) or
+    dns_info.json.use_private_ptr_resolvers != (adguard_private_ptr_resolvers | bool)
+  changed_when: true
+  no_log: true
+
 - name: "Read the current DNS rewrites"
   ansible.builtin.uri:
     url: "http://127.0.0.1:{{ adguard_ui_port }}/control/rewrite/list"

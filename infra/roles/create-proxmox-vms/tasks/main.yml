@@ -49,4 +49,5 @@
     - proxmox-init
     - vms
     - haos-config
+    - haos-dns
     - haos-addons

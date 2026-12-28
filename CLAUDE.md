@@ -58,6 +58,7 @@ just k8s-startpage     # seal the Startpage database connection and initial link
 just k8s-ca            # create/renew the cluster's intermediate CA (SealedSecret); valid 3 years
 just deploy-k8s        # install/upgrade K3s on the cluster nodes (also part of deploy-infra); kubeconfig in ~/.kube/homelab.yaml
 just deploy-notes      # rewrite the Proxmox Notes of the VMs (also part of deploy-infra)
+just deploy-ha-dns      # HA static IP and DNS: AdGuard only, public fallback off (also part of deploy-infra)
 just deploy-ha-config   # push the managed Home Assistant configuration.yaml (validate, rollback, restart core)
 just deploy-ha-addons # install/configure/start the HA apps in `haos_addons` (File editor, Samba, Terminal & SSH); also in deploy-infra
 just mount-ha          # mount the HA Samba share `config` at ~/mnt/haos (CIFS + fstab automount, needs sudo)

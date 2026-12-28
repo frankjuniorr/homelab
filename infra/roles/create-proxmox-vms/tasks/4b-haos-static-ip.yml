@@ -18,14 +18,15 @@
   ansible.builtin.set_fact:
     haos_net: "{{ ((haos_net_info.stdout | from_json)['out-data'] | from_json)['data'] }}"
     haos_target_cidr: "{{ hostvars[haos_host].ansible_host }}/{{ haos_ip_prefix }}"
-    haos_nameservers: "{{ [hostvars[groups['docker_hosts'][0]].ansible_host, external_dns_server] }}"
+    # AdGuard only: a public server answers NXDOMAIN to the internal domain and Home Assistant caches that
+    haos_nameservers: "{{ [hostvars[groups['docker_hosts'][0]].ansible_host] }}"
 
 - name: "Pick the primary network interface"
   ansible.builtin.set_fact:
     haos_iface: "{{ (haos_net.interfaces | selectattr('primary') | first).interface }}"
     haos_iface_cfg: "{{ (haos_net.interfaces | selectattr('primary') | first).ipv4 }}"
 
-- name: "Apply the static IP when it differs from the inventory"
+- name: "Apply the static IP and DNS when they differ from the inventory"
   ansible.builtin.command: >-
     qm guest exec {{ hostvars[haos_host].proxmox_vm_id }} --timeout 60 --
     ha network update {{ haos_iface }}
@@ -33,8 +34,12 @@
     --ipv4-address {{ haos_target_cidr }}
     --ipv4-gateway {{ network_gateway }}
     {% for ns in haos_nameservers %}--ipv4-nameserver {{ ns }} {% endfor %}
-  when: haos_iface_cfg.method != 'static' or haos_target_cidr not in haos_iface_cfg.address
+  register: haos_net_update
+  when: >-
+    haos_iface_cfg.method != 'static' or haos_target_cidr not in haos_iface_cfg.address or
+    (haos_iface_cfg.nameservers | default([])) != haos_nameservers
   changed_when: true
+  failed_when: haos_net_update.rc != 0 or ((haos_net_update.stdout | from_json)['exitcode'] | default(1)) != 0
 
 - name: "Wait for the HAOS VM to answer on its fixed IP"
   ansible.builtin.wait_for:
@@ -44,3 +49,29 @@
     timeout: 600
   delegate_to: localhost
   become: false
+
+# The Supervisor's DNS also falls back to Cloudflare when AdGuard fails, with the same NXDOMAIN
+- name: "Read the DNS settings of the Supervisor"
+  ansible.builtin.command: >-
+    qm guest exec {{ hostvars[haos_host].proxmox_vm_id }} --timeout 30 -- ha dns info --raw-json
+  register: haos_dns_info
+  until: >-
+    haos_dns_info.rc == 0 and
+    ((haos_dns_info.stdout | from_json)['exitcode'] | default(1)) == 0
+  retries: "{{ haos_ready_retries }}"
+  delay: 15
+  changed_when: false
+
+- name: "Turn off the public DNS fallback"
+  ansible.builtin.command: >-
+    qm guest exec {{ hostvars[haos_host].proxmox_vm_id }} --timeout 60 -- ha dns options --fallback=false
+  register: haos_dns_fallback
+  when: ((haos_dns_info.stdout | from_json)['out-data'] | from_json)['data']['fallback'] | bool
+  changed_when: true
+  failed_when: haos_dns_fallback.rc != 0 or ((haos_dns_fallback.stdout | from_json)['exitcode'] | default(1)) != 0
+
+- name: "Restart the Supervisor DNS to apply it"
+  ansible.builtin.command: >-
+    qm guest exec {{ hostvars[haos_host].proxmox_vm_id }} --timeout 120 -- ha dns restart
+  when: haos_dns_fallback is changed
+  changed_when: true

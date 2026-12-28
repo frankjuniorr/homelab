@@ -80,6 +80,10 @@ deploy-notes: secrets-encrypt
 deploy-ha-config:
     cd infra && {{ansible_cmd}} main.yaml --tags "haos-config"
 
+# Aplica só o IP fixo e o DNS do Home Assistant (só o AdGuard, sem fallback público)
+deploy-ha-dns:
+    cd infra && {{ansible_cmd}} main.yaml --tags "haos-dns"
+
 # Gera e sela os segredos do Homepage do cluster (services.yaml + tokens) em k8s/homepage/secrets.sealed.yaml
 k8s-homepage: secrets-encrypt
     cd stacks && {{ansible_cmd}} k8s-homepage.yaml
