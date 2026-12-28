@@ -61,10 +61,15 @@
 # Static IP: HAOS has no cloud-init, so the address is set inside the OS through the QEMU guest agent
 # (`ha network update`). This runs on every deploy but only changes something when the IP differs.
 - name: "Configure the static IP of the HAOS VM"
-  ansible.builtin.include_tasks: 4b-haos-static-ip.yml
+  ansible.builtin.include_tasks:
+    file: 4b-haos-static-ip.yml
+    apply:
+      tags: [haos-dns]
   loop: "{{ groups['haos_hosts'] | default([]) }}"
   loop_control:
     loop_var: haos_host
+  tags:
+    - haos-dns
 
 # Managed configuration.yaml (reverse-proxy trust for Caddy); validated and rolled back on failure.
 - name: "Push the Home Assistant configuration.yaml"
