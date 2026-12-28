@@ -8,11 +8,14 @@ locals {
   }
 
   services = [
+    "apikeys.googleapis.com",
     "billingbudgets.googleapis.com",
     "cloudbilling.googleapis.com",
+    "cloudquotas.googleapis.com",
     "cloudresourcemanager.googleapis.com",
     "iam.googleapis.com",
     "monitoring.googleapis.com",
+    "places.googleapis.com",
     "storage.googleapis.com",
   ]
 

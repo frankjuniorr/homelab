@@ -10,11 +10,15 @@ recorder:
   exclude:
     entities:
       - sensor.agenda_do_dia
+      # where Frank is, and place names that must not be stored (Google terms)
+      - sensor.zen_local
       - sensor.laboratorio
 {% if haos_workstation_ssh %}
       # what is open on the workstation
       - sensor.omarchy_pc
 {% endif %}
+    event_types:
+      - zen_local
 
 # Load frontend themes from the themes folder
 frontend:
@@ -40,6 +44,15 @@ rest_command:
       Authorization: !secret zen_api_authorization
     content_type: application/json
     payload: '{% raw %}{"motivo": {{ motivo | to_json }}}{% endraw %}'
+    verify_ssl: false
+    timeout: 60
+  zen_local:
+    url: "https://zen-api.{{ haos_homelab_domain }}/api/local"
+    method: post
+    headers:
+      Authorization: !secret zen_api_authorization
+    content_type: application/json
+    payload: '{% raw %}{"botao": {{ botao | to_json }}}{% endraw %}'
     verify_ssl: false
     timeout: 60
   zen_omarchy_frase:
@@ -134,6 +147,18 @@ command_line:
 # "Vinil" dashboard view.
 # The answer to "Pergunta ao CALM" is too long for a state: it lives in attributes, filled by an event
 template:
+  # the answer of the Zen API to the automation "Local", shown by the "Local" view
+  - trigger:
+      - trigger: event
+        event_type: zen_local
+    sensor:
+      - name: "Zen local"
+        unique_id: zen_local
+        state: "{% raw %}{{ now().isoformat() }}{% endraw %}"
+        attributes:
+{% for key in ['situacao', 'zona', 'desde', 'saida', 'fora_hoje_min', 'locais', 'locais_em', 'gps', 'frase'] %}
+          {{ key }}: "{% raw %}{{ trigger.event.data.get({% endraw %}'{{ key }}'{% raw %}) }}{% endraw %}"
+{% endfor %}
   - trigger:
       - trigger: event
         event_type: zen_calm_resposta

@@ -115,7 +115,7 @@ just deploy            # infra → stacks
 | `just upload-asset <file> [name]` | Upload or replace a public image: `https://assets.<domain>/<name>` (Garage). |
 | `just deploy-stacks [adguard\|tailscale\|duplicati\|glances\|postgres\|garage\|calm\|caddy\|backup]` | Stacks layer only (or a single stack). |
 | `just update` / `update-guests` / `update-proxmox` | OS updates. |
-| `just cloud-login` / `cloud-init` / `cloud-plan` / `cloud-apply` / `cloud-fmt` | GCP resources with Terraform: authenticate, initialize, preview, apply the saved plan, format (checked by CI) (see `cloud/CLAUDE.md`). |
+| `just cloud-login` / `cloud-init` / `cloud-plan` / `cloud-apply` / `cloud-fmt` / `cloud-places-key` | GCP resources with Terraform: authenticate, initialize, preview, apply the saved plan, format (checked by CI), copy the Places API key to 1Password (see `cloud/CLAUDE.md`). |
 | `just start` / `just stop` | Power the VMs on / off. |
 | `just destroy` / `just destroy-infra` | Tear everything down / only the VMs. |
 | `just secrets-edit\|view\|encrypt\|decrypt [hosts\|stacks]` | Manage the encrypted files. |

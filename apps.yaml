@@ -33,6 +33,9 @@ apps:
         field: credential
       ZEN_API_TOKEN:
         generate: true
+      GOOGLE_PLACES_API_KEY:
+        item: Zen API - Google Places
+        field: credential
       HA_TOKEN:
         item: Zen API - Home Assistant
         field: credential
