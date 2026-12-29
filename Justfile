@@ -336,10 +336,6 @@ cloud-fmt:
 cloud-keys:
     ./scripts/cloud-backup-keys.py
 
-# Copia a chave da Places API (saída do Terraform) para o 1Password, de onde o app-new do zen-api a lê
-cloud-places-key:
-    ./scripts/cloud-places-key.py
-
 ############################################################################
 # BACKUP
 ############################################################################

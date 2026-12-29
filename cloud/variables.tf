@@ -36,9 +36,3 @@ variable "storage_alert_gib" {
   type        = number
   default     = 4
 }
-
-variable "places_searches_per_day" {
-  description = "Daily quota of Nearby Search calls (free tier: 5,000 a month)."
-  type        = number
-  default     = 160
-}
