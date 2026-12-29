@@ -52,7 +52,25 @@ rest_command:
     headers:
       Authorization: !secret zen_api_authorization
     content_type: application/json
-    payload: '{% raw %}{"botao": {{ botao | to_json }}}{% endraw %}'
+    payload: '{"botao": false}'
+    verify_ssl: false
+    timeout: 60
+  zen_celular_frase:
+    url: "https://zen-api.{{ haos_homelab_domain }}/api/celular/frase"
+    method: post
+    headers:
+      Authorization: !secret zen_api_authorization
+    content_type: application/json
+    payload: '{% raw %}{"motivo": {{ motivo | to_json }}}{% endraw %}'
+    verify_ssl: false
+    timeout: 60
+  zen_tablet_frase:
+    url: "https://zen-api.{{ haos_homelab_domain }}/api/tablet/frase"
+    method: post
+    headers:
+      Authorization: !secret zen_api_authorization
+    content_type: application/json
+    payload: '{% raw %}{"motivo": {{ motivo | to_json }}}{% endraw %}'
     verify_ssl: false
     timeout: 60
   zen_omarchy_frase:
@@ -156,7 +174,7 @@ template:
         unique_id: zen_local
         state: "{% raw %}{{ now().isoformat() }}{% endraw %}"
         attributes:
-{% for key in ['situacao', 'zona', 'desde', 'saida', 'fora_hoje_min', 'lugar', 'locais', 'locais_em', 'credito', 'gps', 'frase'] %}
+{% for key in ['situacao', 'zona', 'desde', 'saida', 'fora_hoje_min', 'lugar', 'locais', 'locais_em', 'credito', 'gps'] %}
           {{ key }}: "{% raw %}{{ trigger.event.data.get({% endraw %}'{{ key }}'{% raw %}) }}{% endraw %}"
 {% endfor %}
   - trigger:
