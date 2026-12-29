@@ -23,6 +23,7 @@ apps:
       KESTRA_URL: https://kestra.frank.lab.io
       KESTRA_USER: admin@frank.lab.io
       ARGOCD_URL: https://argocd.frank.lab.io
+      WIKI_URL: https://wiki.frank.lab.io
     serviceAccount: true
     secrets:
       KESTRA_PASSWORD:
@@ -41,6 +42,9 @@ apps:
         field: credential
       TICKTICK_TOKEN:
         item: Zen API - TickTick
+        field: credential
+      WIKI_TOKEN:
+        item: Zen API - Wiki
         field: credential
       ZEN_CA_PEM:
         item: Homelab - Root CA
