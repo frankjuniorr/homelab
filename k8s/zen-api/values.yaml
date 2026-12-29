@@ -17,8 +17,9 @@ env:
   KESTRA_URL: https://kestra.frank.lab.io
   KESTRA_USER: admin@frank.lab.io
   ARGOCD_URL: https://argocd.frank.lab.io
+  WIKI_URL: https://wiki.frank.lab.io
 serviceAccount: true
 pullSecretName: ghcr-pull
 secretName: zen-api-env
 podAnnotations:
-  checksum/env: 5016d800a3e94b7c
+  checksum/env: 26d0acca0c6aba65
