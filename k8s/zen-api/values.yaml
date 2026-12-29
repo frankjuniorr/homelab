@@ -21,4 +21,4 @@ serviceAccount: true
 pullSecretName: ghcr-pull
 secretName: zen-api-env
 podAnnotations:
-  checksum/env: aef2c6279a7d940a
+  checksum/env: 5016d800a3e94b7c

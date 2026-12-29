@@ -10,9 +10,3 @@ output "service_accounts" {
     { prune = module.prune.email },
   )
 }
-
-output "places_api_key" {
-  description = "Key of the Places API; `just cloud-places-key` copies it to 1Password."
-  value       = google_apikeys_key.places.key_string
-  sensitive   = true
-}
