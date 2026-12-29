@@ -9,3 +9,9 @@ vzdump_schedule: "*-*-* 03:00"     # Proxmox calendar event: every day at 03:00
 vzdump_mode: "snapshot"
 vzdump_compress: "zstd"
 vzdump_prune_backups: "keep-daily=3"
+# healthchecks.io report of each run. The ping address is a secret, read from 1Password at deploy
+# time on the control machine; without it (no `op`, item or field) the hook is left as it is.
+vzdump_healthcheck_item: "Healthchecks API"
+vzdump_healthcheck_vault: "Homelab | Kestra"
+vzdump_healthcheck_field: "vzdump_url"
+vzdump_hook_path: "/usr/local/sbin/vzdump-healthcheck"
