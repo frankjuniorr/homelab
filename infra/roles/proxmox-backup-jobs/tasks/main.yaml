@@ -38,3 +38,38 @@
     --enabled 1
   when: vzdump_job_exists
   changed_when: false
+
+- name: "Read the healthchecks.io ping address from 1Password"
+  ansible.builtin.command:
+    argv: [op, item, get, "{{ vzdump_healthcheck_item }}", --vault, "{{ vzdump_healthcheck_vault }}", --fields, "label={{ vzdump_healthcheck_field }}", --reveal]
+  delegate_to: localhost
+  become: false
+  register: vzdump_healthcheck_read
+  changed_when: false
+  failed_when: false
+  no_log: true
+
+- name: "Report the vzdump runs to healthchecks.io"
+  when: (vzdump_healthcheck_read.stdout | default('')) is match('https://')
+  block:
+    - name: "Install the vzdump hook script"
+      ansible.builtin.template:
+        src: vzdump-healthcheck.sh.j2
+        dest: "{{ vzdump_hook_path }}"
+        owner: root
+        group: root
+        mode: "0700"
+      vars:
+        vzdump_healthcheck_url: "{{ vzdump_healthcheck_read.stdout | trim }}"
+      no_log: true
+
+    - name: "Point vzdump at the hook script"
+      ansible.builtin.lineinfile:
+        path: /etc/vzdump.conf
+        regexp: '^#?script:'
+        line: "script: {{ vzdump_hook_path }}"
+
+- name: "Warn that the vzdump runs are not reported"
+  ansible.builtin.debug:
+    msg: "No ping address in 1Password (op signed in? field {{ vzdump_healthcheck_field }}?): vzdump hook not changed."
+  when: (vzdump_healthcheck_read.stdout | default('')) is not match('https://')

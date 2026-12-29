@@ -1,0 +1,19 @@
+#!/bin/sh
+# Managed by Ansible (homelab). vzdump hook: reports the end of each backup job to healthchecks.io.
+# vzdump calls it with the phase as the first argument. A failed guest only shows as "backup-abort",
+# and "job-end" still runs afterwards, so the failure is remembered in a flag file.
+url='{{ vzdump_healthcheck_url }}'
+failed=/run/vzdump-healthcheck.failed
+
+ping() {
+    curl -fsS -m 10 --retry 3 -o /dev/null "$1" || echo "vzdump-healthcheck: could not reach healthchecks.io" >&2
+}
+
+case "$1" in
+    job-start) rm -f "$failed" ;;
+    backup-abort) touch "$failed" ;;
+    job-abort) ping "$url/fail" ;;
+    job-end) if [ -e "$failed" ]; then ping "$url/fail"; else ping "$url"; fi ;;
+esac
+# never fail the backup because of the report
+exit 0
