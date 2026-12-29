@@ -42,6 +42,10 @@ spec:
                 - secretRef:
                     name: {{ . }}
                 {{- end }}
+              {{- if has . $.Values.googleKeyJobs }}
+              env:
+                - {name: GOOGLE_SA_KEY, value: /var/run/google/sa.json}
+              {{- end }}
               resources:
                 {{- toYaml $.Values.resources | nindent 16 }}
               securityContext:
@@ -54,9 +58,19 @@ spec:
                   mountPath: /opt/data
                 - name: tmp
                   mountPath: /tmp
+                {{- if has . $.Values.googleKeyJobs }}
+                - name: google-key
+                  mountPath: /var/run/google
+                  readOnly: true
+                {{- end }}
           volumes:
             - name: data           # downloaded from Garage at start, uploaded at the end
               emptyDir: {sizeLimit: 2Gi}
             - name: tmp
               emptyDir: {sizeLimit: 512Mi}
+            {{- if has . $.Values.googleKeyJobs }}
+            - name: google-key
+              secret:
+                secretName: {{ $.Values.googleKeySecret }}
+            {{- end }}
 {{- end }}

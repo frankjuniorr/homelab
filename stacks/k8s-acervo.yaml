@@ -1,4 +1,4 @@
-# Seals the secrets of the Acervo jobs (k8s/acervo/secrets.sealed.yaml): TickTick, OpenRouter, the Garage bucket
+# Seals the secrets of the Acervo jobs (k8s/acervo/secrets.sealed.yaml): TickTick, OpenRouter, the Google Service Account, the Garage bucket
 # and the token that pulls the private image. Run with `just k8s-acervo` (needs `op` signed in); commit the result.
 - name: "Seal the Acervo secrets for the cluster"
   hosts: localhost
@@ -14,7 +14,7 @@
              vault_garage_acervo_secret_key, vault_garage_acervo_web_access_key, vault_garage_acervo_web_secret_key,
              vault_acervo_plane_api_key, vault_acervo_plane_api_url, vault_acervo_plane_workspace_slug, vault_acervo_github_read_token,
              vault_acervo_freshrss_base, vault_acervo_freshrss_user, vault_acervo_freshrss_api_password,
-             vault_acervo_user_email, vault_acervo_smtp_password]
+             vault_acervo_user_email, vault_acervo_smtp_password, vault_acervo_google_sa_key]
       no_log: true
 
     - name: "Read the registry token from 1Password"
@@ -54,6 +54,9 @@
               FRESH_RSS_API_PASSWORD: "{{ vault_acervo_freshrss_api_password }}"
               USER_EMAIL: "{{ vault_acervo_user_email }}"
               SMTP_PASSWORD: "{{ vault_acervo_smtp_password }}"
+          - name: acervo-google   # only the finance jobs mount it
+            data:
+              sa.json: "{{ vault_acervo_google_sa_key | b64decode }}"
           - name: acervo-web
             data:
               ACERVO_REMOTE: "garage:acervo"
