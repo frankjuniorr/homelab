@@ -7,7 +7,8 @@ inputs:
   - id: job
     type: SELECT
     values: [publish, zine, habits-monthly, habits-yearly, tasks-weekly, tasks-monthly,
-             prancheta-weekly, prancheta-monthly, prancheta-yearly]
+             prancheta-weekly, prancheta-monthly, prancheta-yearly,
+             finance-weekly, finance-monthly, finance-yearly]
     defaults: publish
 # every job rebuilds and uploads the same site: never two at once
 concurrency:
@@ -31,6 +32,7 @@ tasks:
           habits-*) what="gera o relatório de hábitos" ;;
           tasks-*) what="gera o relatório de tarefas" ;;
           prancheta-*) what="gera o relatório da prancheta" ;;
+          finance-*) what="gera o relatório de finanças a partir das planilhas e publica se a revisão passar" ;;
           *) what="job de relatório" ;;
         esac
         echo "▶️ Job '$JOB' do Acervo: $what"
@@ -95,3 +97,18 @@ triggers:
     cron: "30 6 1 1 *"
     timezone: America/Sao_Paulo
     inputs: {job: prancheta-yearly}
+  - id: finance-weekly
+    type: io.kestra.plugin.core.trigger.Schedule
+    cron: "30 11 * * 1"
+    timezone: America/Sao_Paulo
+    inputs: {job: finance-weekly}
+  - id: finance-monthly
+    type: io.kestra.plugin.core.trigger.Schedule
+    cron: "0 12 6 * *"
+    timezone: America/Sao_Paulo
+    inputs: {job: finance-monthly}
+  - id: finance-yearly
+    type: io.kestra.plugin.core.trigger.Schedule
+    cron: "30 12 6 1 *"
+    timezone: America/Sao_Paulo
+    inputs: {job: finance-yearly}
