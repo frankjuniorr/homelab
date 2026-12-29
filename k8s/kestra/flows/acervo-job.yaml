@@ -53,8 +53,8 @@ tasks:
           exit 1
         fi
 triggers:
-  # same schedules as the Hermes crons, which keep running until the cutover
-  # the zine marks FreshRSS articles as read: it runs only here (its Hermes cron is paused)
+  # same schedules the Hermes crons had; those are paused, so every job runs only here
+  # (the zine marks FreshRSS articles as read and must never run in two places)
   - id: zine
     type: io.kestra.plugin.core.trigger.Schedule
     cron: "0 7 * * 1-5"

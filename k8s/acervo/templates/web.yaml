@@ -81,7 +81,9 @@ spec:
           envFrom: *env
           env: *home
           volumeMounts: *sync
-          resources: *small
+          resources:                  # rclone works in bursts: with 500m it was throttled in a third of the periods
+            requests: {cpu: 10m, memory: 32Mi}
+            limits: {cpu: "1", memory: 256Mi}
           securityContext: *locked
       volumes:
         - name: site
