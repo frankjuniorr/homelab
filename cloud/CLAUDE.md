@@ -28,7 +28,7 @@ just cloud-fmt     # format; CI (.github/workflows/terraform.yml) fails on unfor
 
 ## Places API (`places.tf`)
 
-Used by the Zen API (billed by call). An API key restricted to `places.googleapis.com` and a daily quota on Nearby Search (`places_searches_per_day`, 160, inside the 5,000 free calls a month). Unlike service account keys, this key does stay in the state (private bucket). After `just cloud-apply`: `just cloud-places-key`, then `just app-new zen-api --private --backend-only` to seal it. Changing the list of `services` makes a full plan want to replace the budget (its data source is read late): apply the new services first with `-target`.
+**Not used since 2026-12-28** (the terms of the Places API do not allow what the Zen API needed, which now reads OpenStreetMap); kept until Frank decides to destroy it. Made for the Zen API (billed by call). An API key restricted to `places.googleapis.com` and a daily quota on Nearby Search (`places_searches_per_day`, 160, inside the 5,000 free calls a month). Unlike service account keys, this key does stay in the state (private bucket). After `just cloud-apply`: `just cloud-places-key`. Changing the list of `services` makes a full plan want to replace the budget (its data source is read late): apply the new services first with `-target`.
 
 ## Service account keys (`just cloud-keys`)
 
