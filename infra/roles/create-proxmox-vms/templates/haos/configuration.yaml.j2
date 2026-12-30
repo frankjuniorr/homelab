@@ -165,7 +165,7 @@ command_line:
       scan_interval: 20
       command_timeout: 15
       value_template: "{% raw %}{{ 'ligado' if value_json.ligado else 'desligado' }}{% endraw %}"
-      json_attributes: [tema, temas, papel, papeis, papel_id, luz_tela, cpu, memoria, memoria_usada_gb, memoria_total_gb, disco, disco_livre_gb, monitores, rede, teste, acordado, bluetooth, vpn, backup]
+      json_attributes: [ligado_desde, tema, temas, papel, papeis, papel_id, luz_tela, cpu, memoria, memoria_usada_gb, memoria_total_gb, disco, disco_livre_gb, monitores, rede, teste, acordado, bluetooth, vpn, backup]
 
 {% endif %}
 # Read-only sensors: the holidays (GAUSS, through the Zen API) and, one request for the three of them, the
