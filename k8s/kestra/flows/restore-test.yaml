@@ -4,7 +4,8 @@ description: |
   Monthly restore test of the restic repositories: restores part of the latest snapshot of each one to a temporary
   folder and checks that it can be read (PostgreSQL dumps, the Home Assistant backup, SQLite databases). Also fails
   when the latest snapshot is too old. No key or password file of a backed up machine is restored. Uses the item
-  "Restic prune" of the 1Password vault "Homelab | Kestra".
+  "Restic prune" of the 1Password vault "Homelab | Kestra", and reports the result to healthchecks.io (field
+  restore_test_url of the item "Healthchecks API").
 triggers:
   - id: first-day-of-month
     type: io.kestra.plugin.core.trigger.Schedule
@@ -21,7 +22,7 @@ tasks:
     commands:
       - |
         python3 -u - <<'PY'
-        import datetime, json, os, re, sqlite3, subprocess, sys, tarfile, tempfile
+        import datetime, json, os, re, sqlite3, subprocess, sys, tarfile, tempfile, urllib.request
         from pathlib import Path
 
         def run(*cmd, env=None):
@@ -113,8 +114,18 @@ tasks:
             except subprocess.CalledProcessError as error:
                 failures.append(f"{origin}: o comando {Path(error.cmd[0]).name} falhou: {error.stderr.strip()[:300]}")
 
+        def report(failed):   # never prints the ping address, which is a secret
+            try:
+                url = run("op", "item", "get", "Healthchecks API", "--vault", "Homelab | Kestra",
+                          "--fields", "label=restore_test_url", "--reveal").strip()
+                urllib.request.urlopen(url + ("/fail" if failed else ""), timeout=10).close()
+                print("🔹 Resultado avisado ao healthchecks.io")
+            except Exception as error:
+                print(f"⚠️ Não foi possível avisar o healthchecks.io ({type(error).__name__})")
+
         for failure in failures:
             print(f"❌ {failure}")
         print(f"❌ {len(failures)} falha(s), listadas acima" if failures else "✅ Todos os repositórios restauram e abrem")
+        report(bool(failures))
         sys.exit(1 if failures else 0)
         PY
