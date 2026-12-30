@@ -105,6 +105,13 @@ rest_command:
       Authorization: !secret zen_api_authorization
     verify_ssl: false
     timeout: 60
+  zen_diaria:
+    url: "https://zen-api.{{ haos_homelab_domain }}/api/diaria"
+    method: post
+    headers:
+      Authorization: !secret zen_api_authorization
+    verify_ssl: false
+    timeout: 90
   zen_feriado_frase:
     url: "https://zen-api.{{ haos_homelab_domain }}/api/feriados/frase"
     method: post
@@ -334,6 +341,18 @@ rest:
         icon: mdi:flask
         value_template: "{% raw %}{{ value_json.values() | map(attribute='rodando') | map('count') | sum }}{% endraw %}"
         json_attributes: [kestra, github, jobs]
+  - resource: "https://zen-api.{{ haos_homelab_domain }}/api/backups"
+    headers:
+      Authorization: !secret zen_api_authorization
+    verify_ssl: false
+    scan_interval: 900
+    timeout: 30
+    sensor:
+      - name: "Backups do homelab"
+        unique_id: zen_backups
+        icon: mdi:cloud-check-outline
+        value_template: "{% raw %}{{ value_json.backups | selectattr('situacao', 'equalto', 'down') | list | count }}{% endraw %}"
+        json_attributes: [backups]
   - resource: "https://zen-api.{{ haos_homelab_domain }}/api/agenda"
     headers:
       Authorization: !secret zen_api_authorization
