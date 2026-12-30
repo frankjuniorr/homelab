@@ -26,6 +26,9 @@ apps:
       WIKI_URL: https://wiki.frank.lab.io
     serviceAccount: true
     secrets:
+      HEALTHCHECKS_API_KEY:
+        item: Healthchecks API
+        field: credential
       KESTRA_PASSWORD:
         item: Zen API - Kestra
         field: credential
