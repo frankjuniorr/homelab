@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # {{ ansible_managed }}
-# Daily offsite backup. `homelab-backup --test-alert` only sends a failure ping.
+# Daily offsite backup. `homelab-backup --test-alert` only sends a failure ping of the netuno check.
 set -uo pipefail
 . /etc/homelab-backup/env
 
@@ -32,11 +32,13 @@ fetch_haos() {
   umount "$mnt"
   return "$result"
 }
-fetch_haos || { echo "cannot copy the Home Assistant backups"; status=1; }
+haos=0   # the Home Assistant backup has a check of its own
+fetch_haos || { echo "cannot copy the Home Assistant backups"; status=1; haos=1; }
 {% endif %}
 
 restic-homelab unlock
-restic-homelab backup --retry-lock 10m --tag netuno --exclude-file /etc/homelab-backup/excludes {{ docker_stacks_dir }} || status=1
+uploaded=0
+restic-homelab backup --retry-lock 10m --tag netuno --exclude-file /etc/homelab-backup/excludes {{ docker_stacks_dir }} || { status=1; uploaded=1; }
 
 # Weekly integrity check of the repository structure
 if [[ $(date +%u) == 7 ]]; then
@@ -44,7 +46,7 @@ if [[ $(date +%u) == 7 ]]; then
 fi
 
 # The backup is only as fresh as what it copies: dumps, mirror and Home Assistant backup all run at 02:30
-fresh() { [[ -n $(find "$1" -maxdepth 1 -name "$2" -mmin -1560 2>/dev/null) ]] || { echo "stale or missing: $1/$2"; status=1; }; }
+fresh() { [[ -n $(find "$1" -maxdepth 1 -name "$2" -mmin -1560 2>/dev/null) ]] || { echo "stale or missing: $1/$2"; status=1; return 1; }; }
 {% if postgres_enabled | bool %}
 # the listed databases plus whatever else exists on the server (created by the `provisioner` role)
 databases=$(docker exec postgres psql -U postgres -Atc "SELECT datname FROM pg_database WHERE NOT datistemplate AND datname <> 'postgres'") || { echo "cannot list the databases"; status=1; }
@@ -56,7 +58,12 @@ done
 fresh {{ docker_stacks_dir }}/garage/backup last-success
 {% endif %}
 {% if backup_haos_enabled | bool %}
-fresh {{ docker_stacks_dir }}/homeassistant/backup "automatic_backup_*.tar"
+fresh {{ docker_stacks_dir }}/homeassistant/backup "automatic_backup_*.tar" || haos=1
+# Success means a recent backup of Home Assistant left the house
+if [[ -n ${HEALTHCHECK_HA_URL:-} ]]; then
+  if (( haos == 0 && uploaded == 0 )); then suffix=""; else suffix=/fail; fi
+  curl -fsS -m 10 --retry 5 -o /dev/null "$HEALTHCHECK_HA_URL$suffix" || echo "Home Assistant healthcheck ping failed"
+fi
 {% endif %}
 
 if (( status == 0 )); then
