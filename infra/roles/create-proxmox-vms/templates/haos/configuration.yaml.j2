@@ -327,6 +327,14 @@ template:
         url: "http://127.0.0.1/local/omarchy/wallpaper.jpg?v={% raw %}{{ states('input_text.omarchy_papel_baixado') }}{% endraw %}"
 {% endif %}
 
+# estimated cost of the AI in the current month (view "Laboratório")
+utility_meter:
+  custo_da_ia_no_mes:
+    name: "Custo da IA no mês"
+    unique_id: custo_da_ia_no_mes
+    source: sensor.zen_custo_da_ia
+    cycle: monthly
+
 rest:
   # what the automation of the homelab is doing (Kestra, GitHub Actions, cluster jobs), view "Laboratório"
   - resource: "https://zen-api.{{ haos_homelab_domain }}/api/lab"
@@ -353,6 +361,21 @@ rest:
         icon: mdi:cloud-check-outline
         value_template: "{% raw %}{{ value_json.backups | selectattr('situacao', 'equalto', 'down') | list | count }}{% endraw %}"
         json_attributes: [backups]
+  # what the calls to Claude cost since the Zen API started; the utility meter below adds it up by month
+  - resource: "https://zen-api.{{ haos_homelab_domain }}/api/custo"
+    headers:
+      Authorization: !secret zen_api_authorization
+    verify_ssl: false
+    scan_interval: 300
+    timeout: 30
+    sensor:
+      - name: "Zen custo da IA"
+        unique_id: zen_custo_da_ia
+        icon: mdi:cash-multiple
+        unit_of_measurement: "USD"
+        state_class: total_increasing
+        value_template: "{% raw %}{{ value_json.usd }}{% endraw %}"
+        json_attributes: [modelo, tokens_entrada, tokens_saida]
   - resource: "https://zen-api.{{ haos_homelab_domain }}/api/agenda"
     headers:
       Authorization: !secret zen_api_authorization
